@@ -1,0 +1,93 @@
+{
+  "lote": "demo-serie",
+  "creado": "2026-12-17",
+  "series": [
+    {
+      "id": "demo-termometro",
+      "titulo": "DEMO · Cómo funciona un termómetro digital",
+      "gancho": "Un aparato de 80 pesos decide si vas a la escuela. ¿Cómo sabe cuánta fiebre tienes?",
+      "fuente": "Fixture de prueba de la app (no es un lote real)"
+    }
+  ],
+  "cartas": [
+    {
+      "id": "demo-t-01", "carril": "eje", "serie": "demo-termometro", "paso": 1, "tipo_carta": "beat",
+      "modo": "suelto", "formato": "texto",
+      "titulo": "DEMO · Un pitido que decide tu día",
+      "cuerpo": "Te pones el termómetro bajo el brazo, esperas y **pita**: 38.2 °C. No hay mercurio ni ninguna escala dentro.\n\nLo que hay es una pieza de un milímetro, un **termistor**, cuya *resistencia eléctrica* cambia con la temperatura. Todo lo demás es electrónica que traduce ese cambio a un número.",
+      "abre": "¿la resistencia sube o baja al calentarse?",
+      "lectura_seg": 20
+    },
+    {
+      "id": "demo-t-02", "carril": "eje", "serie": "demo-termometro", "paso": 2, "tipo_carta": "prediccion",
+      "modo": "complejo", "formato": "pregunta",
+      "titulo": "DEMO · Predice antes de ver",
+      "cuerpo": "**Baja.** Los termistores de los termómetros son **NTC** (*Negative Temperature Coefficient*): al calentarse, el material libera más portadores de carga y conduce mejor, así que su resistencia **disminuye**.\n\nUn NTC típico de 10 kΩ a 25 °C baja a unos 5.8 kΩ a 37 °C. Es un cambio grande: por eso sirve para medir décimas de grado.",
+      "pregunta": {
+        "tipo": "prediccion",
+        "texto": "Calientas el termistor de 25 °C a 37 °C. ¿Qué le pasa a su resistencia?",
+        "opciones": ["Sube", "Baja", "No cambia"],
+        "correcta": 1,
+        "explica": "Es un NTC: más temperatura → menos resistencia."
+      },
+      "abre": "si cambia una resistencia, ¿cómo se vuelve un número?",
+      "lectura_seg": 30
+    },
+    {
+      "id": "demo-t-03", "carril": "eje", "serie": "demo-termometro", "paso": 3, "tipo_carta": "desenlace",
+      "modo": "complejo", "formato": "texto",
+      "titulo": "DEMO · De resistencia a número",
+      "cuerpo": "El termistor va en serie con una resistencia fija: un **divisor de voltaje**. Si cambia la resistencia del termistor, cambia el voltaje en el punto medio.\n\n1. El **ADC** (convertidor analógico-digital) del microcontrolador mide ese voltaje y lo vuelve un entero, por ejemplo de 0 a 4095.\n2. El programa convierte ese entero a °C con una **tabla** o con la ecuación de Steinhart–Hart.\n3. La pantalla muestra el resultado.",
+      "abre": "¿cuándo decide que ya puede pitar?",
+      "lectura_seg": 35
+    },
+    {
+      "id": "demo-t-04", "carril": "eje", "serie": "demo-termometro", "paso": 4, "tipo_carta": "beat",
+      "modo": "reflexivo", "formato": "texto",
+      "titulo": "DEMO · Por qué tarda",
+      "cuerpo": "El termistor no salta a tu temperatura de golpe: primero tiene que **calentarse él mismo** y la piel bajo el brazo tarda en estabilizarse.\n\nPor eso el programa mide varias veces por segundo y espera a que la lectura **deje de cambiar**, por ejemplo menos de 0.1 °C en varios segundos. Entonces pita. Algunos modelos *predicen* el valor final con la curva de subida y pitan antes.",
+      "abre": "tu turno de predecir sin opciones.",
+      "lectura_seg": 30
+    },
+    {
+      "id": "demo-t-05", "carril": "eje", "serie": "demo-termometro", "paso": 5, "tipo_carta": "prediccion",
+      "modo": "reflexivo", "formato": "pregunta",
+      "titulo": "DEMO · Predicción libre",
+      "cuerpo": "Si lo sacas antes del pitido, marca **menos** de lo real: el termistor todavía no alcanzaba tu temperatura. Por la misma razón, si lo usas recién salido de un coche frío, tarda más en pitar: tiene que subir desde más abajo.",
+      "pregunta": {
+        "tipo": "abierta",
+        "texto": "¿Qué crees que marca si lo sacas 10 segundos antes del pitido? ¿Más, menos o lo mismo, y por qué?"
+      },
+      "abre": "explícalo todo con tus palabras.",
+      "lectura_seg": 25
+    },
+    {
+      "id": "demo-t-06", "carril": "eje", "serie": "demo-termometro", "paso": 6, "tipo_carta": "producir",
+      "modo": "practico", "formato": "reto",
+      "titulo": "DEMO · Ahora tú",
+      "cuerpo": "Sin volver atrás: explica la cadena completa, **del calor de tu brazo al pitido**, en 3 a 5 frases. Usa al menos: *termistor*, *divisor de voltaje* y *ADC*.",
+      "lectura_seg": 60
+    },
+    {
+      "id": "demo-t-a2", "carril": "eje", "serie": "demo-termometro", "paso": 2, "tipo_carta": "ayer",
+      "modo": "suelto", "formato": "pregunta",
+      "titulo": "DEMO · Ayer: el termistor",
+      "cuerpo": "Ayer viste que un termistor **NTC** cambia su resistencia con la temperatura. Antes de seguir, recupéralo de memoria.",
+      "pregunta": {
+        "tipo": "opcion",
+        "texto": "Un NTC más caliente tiene…",
+        "opciones": ["más resistencia", "menos resistencia"],
+        "correcta": 1,
+        "explica": "Menos: NTC = coeficiente de temperatura negativo."
+      },
+      "lectura_seg": 15
+    },
+    {
+      "id": "demo-t-a4", "carril": "eje", "serie": "demo-termometro", "paso": 4, "tipo_carta": "ayer",
+      "modo": "suelto", "formato": "texto",
+      "titulo": "DEMO · Ayer: el pitido",
+      "cuerpo": "Ayer: el termómetro pita cuando la lectura **deja de cambiar**, no después de un tiempo fijo. Por eso a veces tarda 20 segundos y a veces un minuto.",
+      "lectura_seg": 15
+    }
+  ]
+}
