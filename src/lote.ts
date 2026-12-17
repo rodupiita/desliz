@@ -123,7 +123,7 @@ export async function importarLote(entrada: unknown): Promise<ResultadoImport> {
       if (previa) base.actualizadas++
       else base.importadas++
       await db.cards.put({
-        id: c.id, carril: c.carril, arco: c.arco, paso: c.paso, modo: c.modo, formato: c.formato,
+        id: c.id, carril: c.carril, arco: c.arco, paso: c.paso, modo: c.modo, formato: c.formato, serie: c.serie ?? null,
         data: c, importada_en: previa?.importada_en ?? ahora,
       })
       if (!arcos[c.arco]) arcos[c.arco] = { id: c.arco, carril: c.carril, titulo: (c.serie && series[c.serie]?.titulo) || c.arco }

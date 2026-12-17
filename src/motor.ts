@@ -1,13 +1,11 @@
 // Motor del feed: sesiones, medición del tiempo en cada carta (dwell), registro de eventos
 // y elección de la siguiente carta. En H1 la elección es una ROTACIÓN SIMPLE de carriles;
 // en H2 la reemplaza src/recommender.ts (Thompson sampling, SPEC §8).
-import { db, getMeta, setMeta, type Accion, type CardRow, type Carril, type Energia, type EventRow, type ModoPreguntas, type SessionRow } from './db'
+import { db, getMeta, setMeta, SALIDAS, SALTO_RAPIDO_MS, type Accion, type CardRow, type Carril, type Energia, type EventRow, type ModoPreguntas, type SessionRow } from './db'
 import { importarLote, preguntaDe, type Serie } from './lote'
 import lote001 from '../content/desliz-lote-001.json'
 
 const NUEVA_SESION_MS = 45 * 60 * 1000 // >45 min sin actividad = sesión nueva (SPEC §4)
-const SALTO_RAPIDO_MS = 2000 // salir de una carta en menos de 2 s = la saltaste
-const SALIDAS: Accion[] = ['siguiente', 'otro_carril', 'aburre']
 
 // Orden de la rotación simple de H1: el eje aparece 2 de cada 5 cartas.
 const ROTACION: Carril[] = ['eje', 'variado', 'eje', 'ingles', 'repaso']
@@ -217,6 +215,8 @@ async function registrar(accion: Accion, extra: Partial<EventRow> = {}) {
     session_id: sesion.id, card_id: card.id, carril: actual.carril, modo: card.modo, ts,
     hora: d.getHours(), dia_semana: d.getDay(), energia: sesion.energia,
     dwell_ms: dwell, completa: completa(card, dwell), accion, correcta: null, respuesta: null,
+    serie: card.data.serie ?? null, tipo_carta: card.data.tipo_carta ?? null, paso: card.paso,
+    salto_rapido: SALIDAS.includes(accion) ? dwell < SALTO_RAPIDO_MS : null,
     ignoro_pregunta: SALIDAS.includes(accion) && preguntaDe(card.data) ? !actual.respuesta : null,
     ...extra,
   }
