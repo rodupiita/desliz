@@ -1,0 +1,202 @@
+{
+  "lote": "001",
+  "creado": "2026-12-17",
+  "arcos": [
+    { "id": "recomendador", "carril": "eje", "titulo": "Cómo te atrapa un feed (y cómo construir el tuyo)", "meta": "Entender y modificar el recomendador de Desliz" },
+    { "id": "identidad", "carril": "variado", "titulo": "¿Eres tus datos?", "meta": "Teorías de la identidad personal aplicadas a una app que te modela" },
+    { "id": "precision-es", "carril": "variado", "titulo": "Español de precisión", "meta": "Errores que cambian el sentido" },
+    { "id": "en-sistemas", "carril": "ingles", "titulo": "English for systems thinking", "meta": "Vocabulario técnico en contexto" }
+  ],
+  "cartas": [
+    {
+      "id": "rec-01", "carril": "eje", "arco": "recomendador", "paso": 1, "modo": "suelto", "formato": "texto",
+      "titulo": "Cada deslizada es una apuesta",
+      "cuerpo": "Cuando deslizas, la app no *sabe* qué te gusta: **apuesta**. Tiene dos opciones cada vez:\n\n- **Explotar**: darte lo que ya sabe que te funciona.\n- **Explorar**: probar algo nuevo que *quizá* te funcione mejor.\n\nSi solo explota, te encierra en lo mismo. Si solo explora, te aburre. Todo feed adictivo resuelve este dilema miles de veces al día. Desliz también, y el código que lo resuelve lo vas a poder leer y cambiar.",
+      "lectura_seg": 25
+    },
+    {
+      "id": "rec-02", "carril": "eje", "arco": "recomendador", "paso": 2, "modo": "complejo", "formato": "texto",
+      "titulo": "El bandido de varios brazos",
+      "cuerpo": "Imagina un casino con varias máquinas tragamonedas (\"bandidos de un brazo\"). Cada una paga con una probabilidad distinta que **no conoces**. Tienes 100 fichas.\n\nEste es el *multi-armed bandit*, un problema clásico de probabilidad. Mides qué tan bien juegas con el **arrepentimiento** (*regret*): la diferencia entre lo que ganaste y lo que habrías ganado jugando siempre la mejor máquina.\n\nEn Desliz, cada máquina es una combinación **carril + modo + tu energía**. Pagar es que te quedes y termines la carta.",
+      "lectura_seg": 40
+    },
+    {
+      "id": "rec-03", "carril": "eje", "arco": "recomendador", "paso": 3, "modo": "reflexivo", "formato": "pregunta",
+      "titulo": "Predice antes de seguir",
+      "cuerpo": "Tras 5 fichas, la máquina A te pagó 3 veces y la B te pagó 0 de 1 intento.",
+      "pregunta": {
+        "tipo": "opcion",
+        "texto": "Si a partir de ahora juegas SIEMPRE la A (la que mejor va), ¿cuál es el riesgo?",
+        "opciones": ["Ninguno: A ya demostró ser mejor", "Que B fuera mejor y nunca lo descubras", "Que A se descomponga"],
+        "correcta": 1,
+        "explica": "Un solo intento con B no dice casi nada. Jugar siempre A es explotar sin explorar: puedes quedarte para siempre con algo bueno sin encontrar algo mejor. Así se forman las burbujas de los feeds."
+      },
+      "lectura_seg": 30
+    },
+    {
+      "id": "rec-04", "carril": "eje", "arco": "recomendador", "paso": 4, "modo": "complejo", "formato": "texto",
+      "titulo": "Creer con números: la distribución Beta",
+      "cuerpo": "Cada máquina guarda dos números: **a** (aciertos + 1) y **b** (fallos + 1). Con eso arma una creencia, la distribución **Beta(a, b)**.\n\n- Su promedio es a / (a + b).\n- Mientras **más datos**, más estrecha la curva y **más segura** la creencia.\n\nBeta(3, 1) y Beta(30, 10) tienen el **mismo promedio, 0.75**. Pero la primera es una corazonada y la segunda es evidencia. Tu base de datos de Desliz guarda justo eso: un a y un b para cada combinación de carril, modo y energía.",
+      "lectura_seg": 45
+    },
+    {
+      "id": "rec-05", "carril": "eje", "arco": "recomendador", "paso": 5, "modo": "complejo", "formato": "pregunta",
+      "titulo": "Thompson sampling",
+      "cuerpo": "El algoritmo de Desliz hace esto en cada carta:\n\n1. De cada máquina **saca un número al azar** de su Beta.\n2. Juega la que sacó el número más alto.\n3. Actualiza su a o su b según lo que hiciste.\n\nCompiten Beta(30, 10), con promedio 0.75 y muchos datos, y Beta(2, 1), con promedio 0.67 y casi sin datos.",
+      "pregunta": {
+        "tipo": "opcion",
+        "texto": "¿Por qué Thompson a veces elige Beta(2, 1) aunque su promedio sea menor?",
+        "opciones": ["Por un error de redondeo", "Porque su curva es ancha y a veces el sorteo le da un número muy alto", "Porque siempre prefiere lo nuevo"],
+        "correcta": 1,
+        "explica": "La incertidumbre se vuelve exploración automática. Lo poco probado a veces 'sueña alto' y gana el sorteo. Conforme se juega, su curva se estrecha y deja de sorprender. No hace falta una regla aparte para explorar."
+      },
+      "lectura_seg": 50
+    },
+    {
+      "id": "rec-06", "carril": "eje", "arco": "recomendador", "paso": 6, "modo": "practico", "formato": "pregunta",
+      "titulo": "Haz la cuenta tú",
+      "cuerpo": "Recompensas de Desliz:\n\n- ➕ Más así: a += 2\n- Carta completa: a += 1\n- 😴 Me aburre: b += 2\n\nUn brazo empieza en Beta(1, 1). Durante la sesión registra: ➕, completa, completa, 😴.",
+      "pregunta": {
+        "tipo": "opcion",
+        "texto": "¿Con qué Beta termina y cuál es su promedio?",
+        "opciones": ["Beta(4, 2), 0.67", "Beta(5, 3), 0.625", "Beta(5, 2), 0.71"],
+        "correcta": 1,
+        "explica": "a = 1 + 2 + 1 + 1 = 5. b = 1 + 2 = 3. Promedio = 5 / (5 + 3) = 0.625. Un solo 'Me aburre' pesa lo mismo que un 'Más así': así lo decidimos al diseñar."
+      },
+      "lectura_seg": 45
+    },
+    {
+      "id": "rec-07", "carril": "eje", "arco": "recomendador", "paso": 7, "modo": "reflexivo", "formato": "pregunta",
+      "titulo": "Lo que premias es lo que eres",
+      "cuerpo": "Según documentos internos reportados por la prensa en 2021, TikTok optimizaba sobre todo **retención y tiempo de visualización**. No mide si aprendiste algo, solo si te quedaste.\n\nLa **ley de Goodhart** lo resume: *cuando una medida se vuelve objetivo, deja de ser buena medida*. Si Desliz premiara solo el tiempo, acabaría siendo otro TikTok.\n\nLa recompensa no es un detalle técnico: es la definición de lo que quieres de ti.",
+      "pregunta": {
+        "tipo": "abierta",
+        "texto": "Si pudieras sumar UNA señal más a la recompensa de Desliz (algo que no sea tiempo), ¿cuál sería y cómo la medirías?"
+      },
+      "lectura_seg": 45
+    },
+    {
+      "id": "rec-08", "carril": "eje", "arco": "recomendador", "paso": 8, "modo": "practico", "formato": "reto",
+      "titulo": "Reto: tu primera modificación",
+      "cuerpo": "Abre `src/recommender.ts` en tu compu y busca dónde se suma la recompensa de 'Me aburre'.\n\n**Reto:** pídele a Claude Code que cambie el valor de 2 a 3 y que te explique **antes** qué esperas que pase con tu feed. Escribe tu predicción aquí. En una semana la comparamos con tus datos de Mi patrón.\n\nAcabas de pasar de usuario a diseñador de tu propio algoritmo.",
+      "pregunta": { "tipo": "abierta", "texto": "Mi predicción de qué cambiará:" },
+      "lectura_seg": 40
+    },
+
+    {
+      "id": "id-01", "carril": "variado", "arco": "identidad", "paso": 1, "modo": "reflexivo", "formato": "texto",
+      "titulo": "Locke: eres lo que recuerdas",
+      "cuerpo": "John Locke (1690) propuso que lo que te hace **la misma persona** a lo largo del tiempo no es tu cuerpo ni tu alma, sino tu **memoria**: eres el mismo que el niño de hace 15 años porque recuerdas, desde dentro, haber sido él.\n\nSuena razonable. Ahora piensa en Desliz: va a guardar más de tus hábitos de los que tú recuerdas. ¿Eso la hace, en algún sentido, *más tú* que tu memoria?",
+      "lectura_seg": 35
+    },
+    {
+      "id": "id-02", "carril": "variado", "arco": "identidad", "paso": 2, "modo": "complejo", "formato": "pregunta",
+      "titulo": "La objeción del oficial valiente",
+      "cuerpo": "Thomas Reid atacó a Locke con este caso. Un **niño** es azotado por robar. De joven, como **oficial**, recuerda el azote. De viejo, como **general**, recuerda su hazaña de oficial pero **ya no** recuerda el azote.\n\nPor Locke: general = oficial, y oficial = niño.",
+      "pregunta": {
+        "tipo": "opcion",
+        "texto": "¿Qué problema lógico muestra Reid?",
+        "opciones": ["Que la memoria es falsa", "Que la identidad debería ser transitiva: si general = oficial y oficial = niño, entonces general = niño, pero Locke dice que no", "Que el general miente"],
+        "correcta": 1,
+        "explica": "La identidad es transitiva (A = B y B = C implica A = C). La memoria no lo es: se encadena, pero se pierde. Así que 'memoria' no puede ser lo mismo que 'identidad'. Fíjate que es un argumento de lógica, no de opinión."
+      },
+      "lectura_seg": 50
+    },
+    {
+      "id": "id-03", "carril": "variado", "arco": "identidad", "paso": 3, "modo": "complejo", "formato": "texto",
+      "titulo": "Parfit: la identidad no es lo que importa",
+      "cuerpo": "Derek Parfit (1984) dio un giro: tal vez la pregunta \"¿soy la misma persona?\" no siempre tiene respuesta de sí o no, y **no es lo importante**.\n\nLo que importa es la **conexión psicológica**: cuántos recuerdos, intenciones, gustos y hábitos compartes con tu yo de antes. Eso viene en grados. Eres *muy* conectado con el Rod de ayer y *menos* con el de los 10 años.\n\nUna base de datos de comportamiento mide justo eso: grados de continuidad.",
+      "lectura_seg": 45
+    },
+    {
+      "id": "id-04", "carril": "variado", "arco": "identidad", "paso": 4, "modo": "reflexivo", "formato": "pregunta",
+      "titulo": "Tu postura",
+      "cuerpo": "Ya tienes tres piezas: memoria (Locke), su falla lógica (Reid) y la conexión por grados (Parfit).",
+      "pregunta": {
+        "tipo": "abierta",
+        "texto": "Si en un año Desliz predice qué vas a querer ver mejor que tú mismo, ¿te conoce? Defiende tu respuesta usando a Parfit o a Reid."
+      },
+      "lectura_seg": 30
+    },
+
+    {
+      "id": "es-01", "carril": "variado", "arco": "precision-es", "paso": 1, "modo": "practico", "formato": "pregunta",
+      "titulo": "Por qué, porque, porqué, por que",
+      "cuerpo": "- **por qué**: pregunta (*¿Por qué falló?* / *No sé por qué falló*).\n- **porque**: causa (*Falló porque…*).\n- **porqué**: sustantivo, lleva artículo (*el porqué del error*).\n- **por que**: preposición + relativo (*la razón por que falló*; casi siempre se puede decir *por la que*).",
+      "pregunta": {
+        "tipo": "opcion",
+        "texto": "\"Nadie entendió el ___ de su decisión.\"",
+        "opciones": ["por qué", "porque", "porqué"],
+        "correcta": 2,
+        "explica": "Va con artículo ('el') y funciona como sustantivo ('el motivo'), así que es 'porqué', junto y con tilde."
+      },
+      "lectura_seg": 35
+    },
+    {
+      "id": "es-02", "carril": "variado", "arco": "precision-es", "paso": 2, "modo": "practico", "formato": "pregunta",
+      "titulo": "Haber / a ver",
+      "cuerpo": "- **haber**: verbo (*Debe haber un error*, *va a haber junta*).\n- **a ver**: preposición + ver (*Vamos a ver*, *¿A ver?*).\n\nTruco: si puedes cambiarlo por *existir* o *tener (hecho)*, es **haber**. Si puedes cambiarlo por *veamos*, es **a ver**.",
+      "pregunta": {
+        "tipo": "opcion",
+        "texto": "\"Va ___ cambios en el algoritmo, ___ qué pasa.\"",
+        "opciones": ["a ver / haber", "haber / a ver", "haber / haber"],
+        "correcta": 1,
+        "explica": "'Va a haber cambios' (van a existir cambios) y 'a ver qué pasa' (veamos qué pasa)."
+      },
+      "lectura_seg": 30
+    },
+
+    {
+      "id": "en-01", "carril": "ingles", "arco": "en-sistemas", "paso": 1, "modo": "suelto", "formato": "pregunta",
+      "titulo": "Exploit ≠ explotar (casi)",
+      "cuerpo": "In computer science, **to exploit** means *to take full advantage of what you already know works*. It's neutral, not evil.\n\n> *The algorithm exploits your past behavior and explores new topics.*\n\nOutside tech, *exploit* can also mean using someone unfairly, and that is the meaning closest to the Spanish *explotar*.",
+      "pregunta": {
+        "tipo": "opcion",
+        "texto": "\"A good recommender balances ___ and exploitation.\"",
+        "opciones": ["exploration", "explosion", "explanation"],
+        "correcta": 0,
+        "explica": "Exploration vs. exploitation is the standard pair: trying new things vs. using what works."
+      },
+      "lectura_seg": 30
+    },
+    {
+      "id": "en-02", "carril": "ingles", "arco": "en-sistemas", "paso": 2, "modo": "suelto", "formato": "pregunta",
+      "titulo": "Trade-off",
+      "cuerpo": "A **trade-off** is when gaining one thing means losing another.\n\n> *There's a trade-off between depth and variety: more of one means less of the other.*\n\nUseful verbs: *to trade off X for Y*, *to weigh the trade-offs*.",
+      "pregunta": {
+        "tipo": "opcion",
+        "texto": "Which sentence uses it correctly?",
+        "opciones": ["I trade-off my phone yesterday.", "Speed comes at the cost of accuracy; it's a trade-off.", "The trade-off was very delicious."],
+        "correcta": 1,
+        "explica": "A trade-off is a cost-benefit tension, not an action you did once or something you eat."
+      },
+      "lectura_seg": 30
+    },
+    {
+      "id": "en-03", "carril": "ingles", "arco": "en-sistemas", "paso": 3, "modo": "complejo", "formato": "pregunta",
+      "titulo": "Regret (two meanings)",
+      "cuerpo": "Everyday: **regret** = *arrepentimiento*. (*I regret not studying.*)\n\nIn bandit problems, **regret** is a number: *the reward you lost by not always choosing the best option*.\n\n> *Thompson sampling keeps regret low over time.*\n\nNote the grammar: **regret + -ing** looks back at something you did (or didn't do), while **regret + to** is a formal way to give bad news (*We regret to inform you…*).",
+      "pregunta": {
+        "tipo": "opcion",
+        "texto": "\"We regret ___ you that the app is offline.\"",
+        "opciones": ["informing", "to inform", "inform"],
+        "correcta": 1,
+        "explica": "'Regret to inform' = formal bad news happening now. 'Regret informing' would mean you're sorry you told them in the past."
+      },
+      "lectura_seg": 40
+    },
+    {
+      "id": "en-04", "carril": "ingles", "arco": "en-sistemas", "paso": 4, "modo": "reflexivo", "formato": "pregunta",
+      "titulo": "Mini reading: Goodhart",
+      "cuerpo": "> *\"When a measure becomes a target, it ceases to be a good measure.\"*\n\nThis is the economist Marilyn Strathern's version of an idea by Charles Goodhart. **Ceases** = stops. A **target** is what you aim for.",
+      "pregunta": {
+        "tipo": "opcion",
+        "texto": "In your own app, what would be the 'measure becoming a target'?",
+        "opciones": ["Optimizing only minutes spent in Desliz", "Measuring nothing at all", "Using English cards"],
+        "correcta": 0,
+        "explica": "If 'minutes in the app' becomes the goal, the app learns to keep you there, not to make you better: the same trap as TikTok."
+      },
+      "lectura_seg": 35
+    }
+  ]
+}

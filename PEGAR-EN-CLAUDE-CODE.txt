@@ -1,0 +1,12 @@
+Lee CLAUDE.md y docs/SPEC.md completos.
+
+Construye Desliz v0 por hitos, como dice SPEC §14, empezando por H0 y H1.
+H1 tiene que quedar en mi iPhone hoy: es lo único innegociable.
+El contenido inicial es content/desliz-lote-001.json.
+
+Antes de escribir código dime en 5 líneas máximo:
+1) qué vas a hacer en H0 y H1,
+2) qué voy a tener que hacer yo (soy de Windows y no programo),
+3) cualquier cosa del SPEC que te parezca mal o ambigua.
+
+Después arranca. Al cerrar cada hito, para y espera mi OK.
