@@ -1,12 +1,11 @@
 // Motor del feed: sesiones, medición del tiempo en cada carta (dwell), registro de eventos
 // y elección de la siguiente carta. En H1 la elección es una ROTACIÓN SIMPLE de carriles;
 // en H2 la reemplaza src/recommender.ts (Thompson sampling, SPEC §8).
-import { db, getMeta, setMeta, type Accion, type CardRow, type Carril, type Energia, type EventRow, type SessionRow } from './db'
-import { importarLote } from './lote'
+import { db, getMeta, setMeta, SALIDAS, SALTO_RAPIDO_MS, type Accion, type CardRow, type Carril, type Energia, type EventRow, type ModoPreguntas, type SessionRow } from './db'
+import { importarLote, preguntaDe, type Serie } from './lote'
 import lote001 from '../content/desliz-lote-001.json'
 
 const NUEVA_SESION_MS = 45 * 60 * 1000 // >45 min sin actividad = sesión nueva (SPEC §4)
-const SALIDAS: Accion[] = ['siguiente', 'otro_carril', 'aburre']
 
 // Orden de la rotación simple de H1: el eje aparece 2 de cada 5 cartas.
 const ROTACION: Carril[] = ['eje', 'variado', 'eje', 'ingles', 'repaso']
@@ -20,7 +19,14 @@ export interface Actual {
   dwell_ms: number
   respuesta: RespuestaEstado | null
   mas: boolean
+  revelado?: boolean // carta 'prediccion' revelada sin predecir (solo si no bloquea)
+  saltado?: { card_id: string; paso: number } // paso de la misma serie que pasaste en <2 s
 }
+
+// Cartas que deben salir antes que la rotación (repaso de "ayer" y la carta que dejaste a medias).
+interface EnCola { card_id: string; motivo: 'ayer' | 'retomar' }
+
+export interface InfoSerie { titulo: string; paso: number; total: number; ayer: boolean }
 
 export interface Vista {
   card: CardRow | null
@@ -28,6 +34,8 @@ export interface Vista {
   guardada: boolean
   bloqueados: Carril[]
   totalCartas: number
+  bloquea: boolean // la pregunta de esta carta impide avanzar hasta contestarla
+  serie: InfoSerie | null
 }
 
 let sesion: SessionRow
@@ -40,6 +48,32 @@ let salidasSesion: { card_id: string; carril: Carril; accion: Accion }[] = []
 let actual: Actual | null = null
 let cursor = 0
 let visibleDesde: number | null = null
+let modoPreguntas: ModoPreguntas = 'clave'
+let series: Record<string, Serie> = {}
+let cola: EnCola[] = []
+let eventosCache: EventRow[] = []
+
+// ---------- preguntas: cuáles bloquean ----------
+// "Clave" = tipo 'prediccion' o 'abierta', o carta marcada con clave: true.
+export function esClave(card: CardRow): boolean {
+  const p = preguntaDe(card.data)
+  if (!p) return false
+  const t = card.data.tipo_carta
+  return p.tipo === 'prediccion' || p.tipo === 'abierta' || t === 'prediccion' || t === 'producir' || card.data.clave === true
+}
+
+function bloquea(card: CardRow): boolean {
+  if (!preguntaDe(card.data)) return false
+  if (modoPreguntas === 'siempre') return true
+  if (modoPreguntas === 'nunca') return false
+  return esClave(card)
+}
+
+export async function setModoPreguntas(m: ModoPreguntas) {
+  modoPreguntas = m
+  await setMeta('preguntas', m)
+}
+export const getModoPreguntas = () => modoPreguntas
 
 // ---------- tiempo visible en la carta ----------
 function dwellAhora(): number {
@@ -62,8 +96,55 @@ export async function iniciar(): Promise<Vista> {
   await asegurarSesion()
   actual = await getMeta<Actual | null>('actual', null)
   if (!actual || !cards.find((c) => c.id === actual!.card_id)) await avanzar()
+  await prepararAyer()
   if (document.visibilityState === 'visible') visibleDesde = Date.now()
   return vista()
+}
+
+// ---------- cartas 'ayer' ----------
+const fechaLocal = (ts: number) => { const d = new Date(ts); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` }
+
+// Al abrir la app (una vez al día): si ayer avanzaste una serie, primero salen hasta 2 cartas 'ayer' de esa serie.
+async function prepararAyer() {
+  const hoy = fechaLocal(Date.now())
+  if ((await getMeta('ayer-revisado', '')) === hoy) return
+  await setMeta('ayer-revisado', hoy)
+  const ayer = fechaLocal(Date.now() - 86_400_000)
+  const porId = new Map(cards.map((c) => [c.id, c]))
+  const deAyer = eventosCache.filter((e) => SALIDAS.includes(e.accion) && fechaLocal(e.ts) === ayer)
+    .map((e) => ({ e, c: porId.get(e.card_id) }))
+    .filter((x) => x.c?.data.serie && x.c.data.tipo_carta !== 'ayer')
+  if (!deAyer.length) return
+  const ultima = deAyer[deAyer.length - 1].c!.data.serie!
+  const maxPaso = Math.max(...deAyer.filter((x) => x.c!.data.serie === ultima).map((x) => x.c!.paso))
+  const elegidas = cards
+    .filter((c) => c.data.serie === ultima && c.data.tipo_carta === 'ayer' && !vistas.has(c.id) && c.paso <= maxPaso)
+    .sort((a, b) => a.paso - b.paso).slice(0, 2)
+  if (!elegidas.length) return
+  const nueva: EnCola[] = elegidas.map((c) => ({ card_id: c.id, motivo: 'ayer' }))
+  if (actual) nueva.push({ card_id: actual.card_id, motivo: 'retomar' })
+  cola = [...nueva, ...cola.filter((x) => !nueva.some((n) => n.card_id === x.card_id))]
+  await sacarDeCola()
+}
+
+async function sacarDeCola(): Promise<boolean> {
+  while (cola.length) {
+    const sig = cola.shift()!
+    const card = cards.find((c) => c.id === sig.card_id)
+    if (!card) continue
+    if (actual?.card_id === card.id && sig.motivo === 'retomar') { await setMeta('cola', cola); return true }
+    ponerActual(card, card.carril)
+    await setMeta('cola', cola)
+    await setMeta('actual', actual)
+    return true
+  }
+  await setMeta('cola', cola)
+  return false
+}
+
+function ponerActual(card: CardRow, carril: Carril, saltado?: Actual['saltado']) {
+  actual = { card_id: card.id, carril, dwell_ms: 0, respuesta: null, mas: false, ...(saltado ? { saltado } : {}) }
+  visibleDesde = document.visibilityState === 'visible' ? Date.now() : null
 }
 
 async function cargar() {
@@ -71,6 +152,9 @@ async function cargar() {
   const sesiones = await db.sessions.orderBy('inicio').toArray()
   ordenSesion = new Map(sesiones.map((s, i) => [s.id, i]))
   const eventos = await db.events.orderBy('id').toArray()
+  eventosCache = eventos
+  series = await getMeta<Record<string, Serie>>('series', {})
+  cola = await getMeta<EnCola[]>('cola', [])
   vistas = new Set()
   guardadas = new Set()
   ultimaRespuesta = new Map()
@@ -79,6 +163,7 @@ async function cargar() {
     if (e.accion === 'guardar') guardadas.add(e.card_id)
     if (e.accion === 'responder') ultimaRespuesta.set(e.card_id, { correcta: e.correcta, sesion: ordenSesion.get(e.session_id) ?? 0 })
   }
+  modoPreguntas = await getMeta<ModoPreguntas>('preguntas', 'clave')
   cursor = await getMeta('rotacion-cursor', ROTACION.length - 1) // así la primera carta es del eje
   sesion = sesiones[sesiones.length - 1]
   salidasSesion = sesion
@@ -106,7 +191,8 @@ export async function cambioVisibilidad(visible: boolean): Promise<Vista | null>
   const antes = sesion?.id
   await asegurarSesion() // si pasaron >45 min, empieza sesión nueva (y se desbloquean carriles)
   visibleDesde = Date.now()
-  return antes !== sesion.id ? vista() : null
+  if (antes !== sesion.id) { await prepararAyer(); return vista() }
+  return null
 }
 
 // ---------- registro de eventos ----------
@@ -128,7 +214,11 @@ async function registrar(accion: Accion, extra: Partial<EventRow> = {}) {
   const ev: EventRow = {
     session_id: sesion.id, card_id: card.id, carril: actual.carril, modo: card.modo, ts,
     hora: d.getHours(), dia_semana: d.getDay(), energia: sesion.energia,
-    dwell_ms: dwell, completa: completa(card, dwell), accion, correcta: null, respuesta: null, ...extra,
+    dwell_ms: dwell, completa: completa(card, dwell), accion, correcta: null, respuesta: null,
+    serie: card.data.serie ?? null, tipo_carta: card.data.tipo_carta ?? null, paso: card.paso,
+    salto_rapido: SALIDAS.includes(accion) ? dwell < SALTO_RAPIDO_MS : null,
+    ignoro_pregunta: SALIDAS.includes(accion) && preguntaDe(card.data) ? !actual.respuesta : null,
+    ...extra,
   }
   sesion.fin = ts
   if (SALIDAS.includes(accion)) {
@@ -136,6 +226,7 @@ async function registrar(accion: Accion, extra: Partial<EventRow> = {}) {
     vistas.add(card.id)
     salidasSesion.push({ card_id: card.id, carril: actual.carril, accion })
   }
+  eventosCache.push(ev)
   await db.transaction('rw', db.events, db.sessions, db.progress, async () => {
     await db.events.add(ev)
     await db.sessions.put(sesion)
@@ -150,9 +241,45 @@ async function registrar(accion: Accion, extra: Partial<EventRow> = {}) {
 export async function salir(accion: 'siguiente' | 'otro_carril' | 'aburre'): Promise<Vista> {
   await asegurarSesion()
   const carrilPrevio = actual?.carril
+  const previa = cartaActual()
+  const rapido = dwellAhora() < SALTO_RAPIDO_MS
   await registrar(accion)
+  if (accion !== 'siguiente') cola = cola.filter((x) => x.motivo !== 'ayer') // ⇄/😴 descarta el repaso de ayer pendiente
+  if (await sacarDeCola()) return vista()
+  // Una serie empezada continúa en orden hasta terminar, salvo que toques ⇄ u 😴.
+  if (accion === 'siguiente' && previa?.data.serie && previa.data.tipo_carta !== 'ayer') {
+    const sig = pasosDeSerie(previa.data.serie).find((c) => c.paso > previa.paso && !vistas.has(c.id))
+    if (sig) {
+      ponerActual(sig, sig.carril, rapido ? { card_id: previa.id, paso: previa.paso } : undefined)
+      await setMeta('actual', actual)
+      return vista()
+    }
+  }
   await avanzar(accion === 'otro_carril' || accion === 'aburre' ? carrilPrevio : undefined)
   return vista()
+}
+
+// "Te saltaste el paso N → Volver": regresa a ese paso. La carta que dejas vuelve a salir después,
+// porque la serie sigue con el primer paso no visto.
+export async function volverAPaso(): Promise<Vista> {
+  const s = actual?.saltado
+  const card = s && cards.find((c) => c.id === s.card_id)
+  if (!card) return vista()
+  ponerActual(card, card.carril)
+  await setMeta('actual', actual)
+  return vista()
+}
+
+// Carta 'prediccion' en modo que no bloquea: ver el desenlace sin predecir.
+export async function revelar(): Promise<Vista> {
+  if (!actual) return vista()
+  actual.revelado = true
+  await setMeta('actual', actual)
+  return vista()
+}
+
+function pasosDeSerie(serie: string): CardRow[] {
+  return cards.filter((c) => c.data.serie === serie && c.data.tipo_carta !== 'ayer').sort((a, b) => a.paso - b.paso)
 }
 
 export async function responder(r: RespuestaEstado): Promise<Vista> {
@@ -213,7 +340,7 @@ function candidato(carril: Carril, excluir?: string): CardRow | undefined {
       return c.id !== excluir && r && r.correcta === false && nSesion - r.sesion >= 3 && !vistasHoy.has(c.id)
     })
   }
-  return siguienteDeArcos(cards.filter((c) => c.carril === carril && c.id !== excluir))
+  return siguienteDeArcos(cards.filter((c) => c.carril === carril && c.id !== excluir && c.data.tipo_carta !== 'ayer'))
 }
 
 async function avanzar(evitar?: Carril) {
@@ -229,15 +356,27 @@ async function avanzar(evitar?: Carril) {
     }
     if (elegido || !evitar) break
   }
-  actual = elegido ? { card_id: elegido.card.id, carril: elegido.carril, dwell_ms: 0, respuesta: null, mas: false } : null
-  visibleDesde = document.visibilityState === 'visible' ? Date.now() : null
+  if (elegido) ponerActual(elegido.card, elegido.carril)
+  else { actual = null; visibleDesde = null }
   await setMeta('rotacion-cursor', cursor)
   await setMeta('actual', actual)
 }
 
 function vista(): Vista {
   const card = cartaActual() ?? null
-  return { card, actual: actual ? { ...actual } : null, guardada: !!card && guardadas.has(card.id), bloqueados: bloqueados(), totalCartas: cards.length }
+  return {
+    card, actual: actual ? { ...actual } : null, guardada: !!card && guardadas.has(card.id), bloqueados: bloqueados(),
+    totalCartas: cards.length, bloquea: !!card && bloquea(card), serie: card ? infoSerie(card) : null,
+  }
+}
+
+function infoSerie(card: CardRow): InfoSerie | null {
+  const id = card.data.serie
+  if (!id) return null
+  const pasos = pasosDeSerie(id)
+  const ayer = card.data.tipo_carta === 'ayer'
+  const idx = pasos.findIndex((c) => c.id === card.id)
+  return { titulo: series[id]?.titulo ?? id, paso: ayer ? card.paso : idx + 1, total: pasos.length, ayer }
 }
 
 export async function arcosInfo() {
@@ -245,5 +384,5 @@ export async function arcosInfo() {
 }
 
 export function pasosDeArco(arco: string): number {
-  return cards.filter((c) => c.arco === arco).length
+  return cards.filter((c) => c.arco === arco && c.data.tipo_carta !== 'ayer').length
 }

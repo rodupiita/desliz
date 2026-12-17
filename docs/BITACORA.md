@@ -9,3 +9,51 @@
 - **Qué se hizo:** feed vertical a pantalla completa con los 5 botones, preguntas que bloquean el avance, lote 001 precargado, importar (pegar o archivo), exportar respaldo, y un evento guardado por cada acción. Funciona sin conexión y se instala desde Safari.
 - **Pieza nueva:** `src/db.ts` define la base de datos (Dexie sobre IndexedDB, dentro del iPhone) y `src/motor.ts` mide el tiempo visible en cada carta (`dwell_ms`) y registra eventos. El service worker (lo genera `vite-plugin-pwa`) guarda la app en el teléfono para abrirla sin internet. La elección de carta es por ahora una rotación fija (`ROTACION` en `motor.ts`); en H2 la reemplaza `recommender.ts`.
 - **Lo que podrías cambiar tú:** en `src/motor.ts`, la lista `ROTACION = ['eje','variado','eje','ingles','repaso']` decide cuántas veces sale cada carril. Pon `'eje'` 3 veces y el eje dominará el feed.
+
+## Rama `serie-v1` (sin publicar; H2 en pausa)
+
+**T1 · Preguntas que no bloquean**
+- **Qué se hizo:** ajuste "Preguntas: Siempre / Solo clave / Nunca" (por defecto "Solo clave"). Las preguntas que no bloquean van plegadas: "Contéstala si quieres".
+- **Pieza nueva:** `esClave()` y `bloquea()` en `src/motor.ts` deciden qué pregunta frena el feed; cada salida guarda `ignoro_pregunta`.
+- **Lo que podrías cambiar tú:** en `esClave()`, quita `t === 'producir'` y "producir" dejará de bloquear.
+
+**T2 · Formato serie**
+- **Qué se hizo:** lotes con `series` y cartas con `serie`, `tipo_carta` y `abre`; barra "paso N/M", "Sigue: …", continuidad en orden, "Te saltaste el paso N · Volver", predicción antes de revelar y cartas "ayer".
+- **Pieza nueva:** la `cola` en `motor.ts` (cartas que salen antes que la rotación) y `pasosDeSerie()` (orden de la serie). El esquema zod en `src/lote.ts` sigue aceptando el lote-001 igual que antes.
+- **Lo que podrías cambiar tú:** `SALTO_RAPIDO_MS = 2000` en `src/db.ts` define qué cuenta como "saltarse" un paso.
+
+**T3 · Eventos más ricos**
+- **Qué se hizo:** los eventos guardan `serie`, `tipo_carta`, `paso`, `salto_rapido` e `ignoro_pregunta`.
+- **Pieza nueva:** la **migración** `db.version(2)` en `src/db.ts`: al abrir, Dexie actualiza la base del iPhone sin perder nada, y `completarEventos()` rellena los campos en eventos viejos.
+- **Lo que podrías cambiar tú:** nada sin migración. Si algún día cambias campos, se agrega `db.version(3)` con su `upgrade`.
+
+**T4 · Mi patrón, resumen y restaurar**
+- **Qué se hizo:** pantalla Mi patrón (minutos vs Reels, por carril y modo, hora × modo, brazos, series), campo "Reels hoy", "Copiar resumen para Claude" y "Restaurar desde respaldo".
+- **Pieza nueva:** `src/patron.ts` calcula todo y arma el bloque `DESLIZ·RESUMEN v1`; `src/restaurar.ts` valida el respaldo con zod y reemplaza las 7 tablas en una transacción.
+- **Lo que podrías cambiar tú:** `FRANJAS` en `patron.ts` define las franjas horarias de la tabla hora × modo.
+
+**T5 · Diseño intercambiable**
+- **Qué se hizo:** todo el estilo sale de variables (tokens) en `src/index.css`; temas Oscuro, Editorial y Terminal elegibles en Ajustes.
+- **Pieza nueva:** los bloques `[data-tema='…']` en `index.css` y `src/tema.ts`, que pone `data-tema` en la página.
+- **Lo que podrías cambiar tú:** en el bloque `editorial`, cambia `--acento: #9c3b1f` por otro color y verás todo el tema seguirlo.
+
+**T6 · Fixture DEMO**
+- **Qué se hizo:** `content/demo-serie.json` con 6 pasos sobre el termómetro digital y 2 cartas "ayer".
+- **Pieza nueva:** un lote de prueba separado de los reales; se importa a mano desde Ajustes.
+- **Lo que podrías cambiar tú:** escribe tu propia serie copiando su forma: `series` arriba y cartas con `serie`, `paso` y `tipo_carta`.
+
+### Decisiones tomadas sin preguntar
+- T1 · En modo **"Nunca"** las preguntas no desaparecen: quedan plegadas y opcionales, igual que las no clave en "Solo clave" (lo más conservador: no se pierde contenido).
+- T1 · `ignoro_pregunta` se guarda en cada salida (⇄, 😴, siguiente) de una carta con pregunta: `true` si no la contestaste, `false` si sí, `null` si la carta no tenía pregunta. Las acciones internas (➕, 🔖, 🔊) llevan `null`.
+- T2 · En cartas de serie, `arco` es opcional (toma el id de la serie), pero `carril` sigue siendo obligatorio: así la rotación sabe dónde ponerlas y el lote-001 importa igual que antes.
+- T2 · "Saltarse un paso" = salir con deslizar en **menos de 2 s**. "Volver" no registra salida de la carta que dejas (no la leíste); vuelve a salir justo después del paso recuperado, con su tiempo en 0.
+- T2 · Las cartas `producir` y `prediccion` cuentan como **clave** (bloquean en "Solo clave"). Una `producir` sin pregunta usa: "Explícalo con tus palabras…". En modo "Nunca", una `prediccion` ofrece "Ver el desenlace sin predecir".
+- T2 · Cartas `ayer`: se revisan una vez al día al abrir la app (o al empezar sesión nueva). Se toma la serie que avanzaste más tarde ayer y hasta 2 cartas `ayer` no vistas con `paso` ≤ el paso más alto que alcanzaste. Luego vuelve la carta que tenías abierta (su tiempo se reinicia). ⇄/😴 en una carta `ayer` descarta las demás `ayer` pendientes. Las `ayer` nunca salen por rotación.
+- T3 · Migración Dexie **v1 → v2**, probada con una base real creada por la versión de `main`: no borra ni cambia nada existente, solo agrega campos. En eventos viejos los campos se calculan: `paso` desde la carta; `salto_rapido` = salida con `dwell_ms` < 2000 (y `null` en acciones que no salen de la carta); `ignoro_pregunta` = salió sin un `responder` previo de esa carta en esa sesión; `serie`/`tipo_carta` = `null` (el lote-001 no tiene series).
+- T4 · Periodo del resumen: desde el **día** del último "Copiar resumen" (inclusive) hasta hoy; la primera vez, todo. `min` = suma del tiempo visible en cartas de las que saliste. `BRAZOS` sale "(sin datos…)" porque H2 está en pausa y la tabla `arms` está vacía (no la llené: sería tocar el recomendador).
+- T4 · Agregué al resumen un bloque `SERIES` (después de `ARCO`), con una línea por serie: vistos/total, saltados (última salida <2 s y sin completar) y predicciones acertadas/cerradas (+ libres de texto). `ABIERTAS` incluye respuestas abiertas, predicciones libres y `producir`, recortadas a 160 caracteres, para no pasar de 40 líneas.
+- T4 · Restaurar: valida con zod **antes** de pedir confirmación. Al confirmar, primero guarda `desliz-antes-de-restaurar-<fecha>.json`; **si cancelas ese guardado, no restaura**. Luego reemplaza las 7 tablas (meta incluida) en una sola transacción y recarga la app. Un respaldo viejo (v1) recibe los campos v2 al restaurarse. Si pegas un respaldo en "Importar lote", te dice que uses Restaurar.
+- T4 · Navegación: ⋯ abre un menú con "Mi patrón" y "Ajustes". El botón de exportar ahora dice "Exportar todo (JSON)". No agregué el aviso de "Respalda tus datos" (SPEC §10) porque no estaba en las tareas de esta noche.
+- T5 · El tema actual se llama **"Oscuro"** y queda por defecto, sin cambios visibles (conserva emoji y colores por carril). En "Editorial" y "Terminal" los botones de acción son **solo texto** (sin emoji) y todos los carriles usan el acento único. Los avisos que decían "⇄ / 😴" ahora dicen "Otro carril / Me aburre" en todos los temas.
+- T5 · Fuentes: solo fuentes del sistema (sin descargar nada: $0 y funciona sin conexión). Editorial usa Iowan Old Style, que trae el iPhone (en Windows cae a Palatino o Georgia). Terminal usa SF Mono / Menlo / Consolas. El tema se guarda en `meta` (entra al respaldo) y se copia en `localStorage` solo para pintar el color correcto desde el primer cuadro.
+- T6 · `content/demo-serie.json` es un archivo aparte que **no se precarga**: solo entra si lo importas a mano. Todos sus ids empiezan con `demo-` y todos los títulos con "DEMO". Son 6 pasos (beat, predicción con opciones, desenlace, beat, predicción libre, producir) más 2 cartas `ayer`, que no cuentan como pasos.

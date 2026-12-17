@@ -1,5 +1,6 @@
 // Feed: una carta a pantalla completa. Deslizar hacia arriba = siguiente.
 import { useEffect, useRef, useState } from 'react'
+import { preguntaDe } from './lote'
 import { Markdown } from './Markdown'
 import * as motor from './motor'
 import type { Vista } from './motor'
@@ -11,9 +12,10 @@ interface Props {
   vista: Vista
   setVista: (v: Vista) => void
   abrirAjustes: () => void
+  abrirMenu: () => void
 }
 
-export function Feed({ vista, setVista, abrirAjustes }: Props) {
+export function Feed({ vista, setVista, abrirAjustes, abrirMenu }: Props) {
   const { card, actual } = vista
   const [arcos, setArcos] = useState<Record<string, { titulo: string }>>({})
   const [aviso, setAviso] = useState<string | null>(null)
@@ -30,7 +32,7 @@ export function Feed({ vista, setVista, abrirAjustes }: Props) {
     return () => clearTimeout(t)
   }, [aviso])
 
-  const pendiente = !!card?.data.pregunta && !actual?.respuesta
+  const pendiente = vista.bloquea && !actual?.respuesta
 
   async function hacer(fn: () => Promise<Vista>) {
     if (ocupado.current) return
@@ -46,7 +48,7 @@ export function Feed({ vista, setVista, abrirAjustes }: Props) {
   function siguiente() {
     if (!card) return
     if (pendiente) {
-      setAviso('Contesta para seguir · o usa ⇄ / 😴')
+      setAviso('Contesta para seguir · o usa Otro carril / Me aburre')
       setSacudir(true)
       setTimeout(() => setSacudir(false), 400)
       return
@@ -93,10 +95,10 @@ export function Feed({ vista, setVista, abrirAjustes }: Props) {
   if (!card || !actual) {
     return (
       <div className="fin">
-        <button className="engrane" onClick={abrirAjustes} aria-label="Ajustes">⋯</button>
+        <button className="engrane" onClick={abrirMenu} aria-label="Menú">⋯</button>
         <h2>Se acabó el contenido</h2>
         <p>Viste las {vista.totalCartas} cartas que tienes. Pide el siguiente lote en tu chat con Claude e impórtalo.</p>
-        {vista.bloqueados.length > 0 && <p className="tenue">Carriles en pausa por 😴: {vista.bloqueados.map((c) => NOMBRE_CARRIL[c]).join(', ')}. Vuelven en tu siguiente sesión.</p>}
+        {vista.bloqueados.length > 0 && <p className="tenue">Carriles en pausa por «Me aburre»: {vista.bloqueados.map((c) => NOMBRE_CARRIL[c]).join(', ')}. Vuelven en tu siguiente sesión.</p>}
         <button className="primario" onClick={abrirAjustes}>Importar lote</button>
       </div>
     )
@@ -105,10 +107,17 @@ export function Feed({ vista, setVista, abrirAjustes }: Props) {
   const d = card.data
   const total = motor.pasosDeArco(card.arco)
   const idioma = card.carril === 'ingles' ? 'en-US' : 'es-MX'
+  const pq = preguntaDe(d)
+  const sv = vista.serie
+  // Carta 'prediccion': primero predices; el desenlace (cuerpo) se revela después.
+  const esPrediccion = d.tipo_carta === 'prediccion'
+  const oculto = esPrediccion && !actual.respuesta && !actual.revelado
+  const pregunta = pq && <Pregunta vista={vista} forzar={esPrediccion || d.tipo_carta === 'producir'} onResponder={(r) => hacer(() => motor.responder(r))} />
 
   function escuchar() {
     if (hablando()) { callar(); return }
-    const partes = [d.titulo, textoPlano(d.cuerpo), d.pregunta?.texto, ...(d.pregunta?.opciones ?? [])].filter(Boolean)
+    const pq = preguntaDe(d)
+    const partes = [d.titulo, oculto ? '' : textoPlano(d.cuerpo), pq?.texto, ...(pq?.opciones ?? [])].filter(Boolean)
     hablar(partes.join('. '), idioma)
     hacer(() => motor.marcar('escuchar'))
   }
@@ -117,14 +126,25 @@ export function Feed({ vista, setVista, abrirAjustes }: Props) {
     <div className={`carta carril-${actual.carril}`} key={card.id} onTouchStart={onTouchStart} onTouchEnd={onTouchEnd} onWheel={onWheel}>
       <header className="cabeza">
         <span className="chip">{NOMBRE_CARRIL[actual.carril]}</span>
-        <span className="arco">{arcos[card.arco]?.titulo ?? card.arco} · {card.paso}/{total}</span>
-        <button className="engrane" onClick={abrirAjustes} aria-label="Ajustes">⋯</button>
+        <span className="arco">{sv ? sv.titulo : `${arcos[card.arco]?.titulo ?? card.arco} · ${card.paso}/${total}`}</span>
+        <button className="engrane" onClick={abrirMenu} aria-label="Menú">⋯</button>
       </header>
+      {sv && (
+        <div className="serie-barra">
+          <div className="progreso"><div style={{ width: `${(Math.min(sv.paso, sv.total) / sv.total) * 100}%` }} /></div>
+          <span>{sv.ayer ? `Repaso de ayer · paso ${sv.paso}` : `paso ${sv.paso}/${sv.total}`}</span>
+        </div>
+      )}
+      {actual.saltado && (
+        <button className="saltado" onClick={() => hacer(() => motor.volverAPaso())}>Te saltaste el paso {actual.saltado.paso} · Volver</button>
+      )}
 
       <div className="contenido" ref={scrollRef}>
         <div className={`interior ${sacudir ? 'sacude' : ''}`}>
           <h1>{d.titulo}</h1>
-          {d.media?.tipo === 'youtube' && (
+          {esPrediccion && pregunta}
+          {oculto && !vista.bloquea && <button className="plegada" onClick={() => hacer(() => motor.revelar())}>Ver el desenlace sin predecir</button>}
+          {!oculto && d.media?.tipo === 'youtube' && (
             <div className="video">
               <iframe
                 src={`https://www.youtube-nocookie.com/embed/${d.media.id}?playsinline=1&rel=0${d.media.inicio ? `&start=${d.media.inicio}` : ''}${d.media.fin ? `&end=${d.media.fin}` : ''}`}
@@ -132,8 +152,9 @@ export function Feed({ vista, setVista, abrirAjustes }: Props) {
               />
             </div>
           )}
-          <div className="cuerpo"><Markdown texto={d.cuerpo} /></div>
-          {d.pregunta && <Pregunta vista={vista} onResponder={(r) => hacer(() => motor.responder(r))} />}
+          {!oculto && <div className="cuerpo"><Markdown texto={d.cuerpo} /></div>}
+          {!esPrediccion && pregunta}
+          {!oculto && d.abre && <p className="abre">Sigue: {d.abre}</p>}
           <div className="espacio-final">{!pendiente && <button className="siguiente" onClick={siguiente}>Siguiente ↑</button>}</div>
         </div>
       </div>
@@ -151,10 +172,16 @@ export function Feed({ vista, setVista, abrirAjustes }: Props) {
   )
 }
 
-function Pregunta({ vista, onResponder }: { vista: Vista; onResponder: (r: motor.RespuestaEstado) => void }) {
-  const p = vista.card!.data.pregunta!
+function Pregunta({ vista, forzar, onResponder }: { vista: Vista; forzar: boolean; onResponder: (r: motor.RespuestaEstado) => void }) {
+  const p = preguntaDe(vista.card!.data)!
   const r = vista.actual!.respuesta
   const [texto, setTexto] = useState(r?.texto ?? '')
+  const [abierta, setAbierta] = useState(false)
+
+  // Pregunta que no bloquea: se muestra plegada y es opcional.
+  if (!vista.bloquea && !forzar && !r && !abierta) {
+    return <button className="plegada" onClick={() => setAbierta(true)}>Pregunta opcional · Contéstala si quieres ▾</button>
+  }
 
   if (p.tipo === 'abierta') {
     return (

@@ -19,6 +19,7 @@ export interface CardRow {
   formato: string
   data: Carta
   importada_en: number
+  serie?: string | null // copia de data.serie, para poder indexar (v2)
 }
 
 export interface SessionRow {
@@ -44,7 +45,18 @@ export interface EventRow {
   accion: Accion
   correcta: boolean | null
   respuesta: string | null
+  // --- v2 (rama serie-v1) ---
+  serie: string | null
+  tipo_carta: string | null
+  paso: number | null
+  salto_rapido: boolean | null // salida en menos de 2 s (null en acciones que no salen de la carta)
+  ignoro_pregunta: boolean | null // salió de una carta con pregunta sin contestarla (null = no tenía pregunta)
 }
+
+export const SALIDAS: Accion[] = ['siguiente', 'otro_carril', 'aburre']
+export const SALTO_RAPIDO_MS = 2000
+
+export type ModoPreguntas = 'siempre' | 'clave' | 'nunca'
 
 export interface ArmRow { key: string; a: number; b: number }
 export interface ProgressRow { arco: string; paso_actual: number }
@@ -63,7 +75,7 @@ export const db = new Dexie('desliz') as Dexie & {
   meta: EntityTable<MetaRow, 'key'>
 }
 
-// Versión 1 del esquema. Si algún día cambia, se agrega db.version(2) con migración (CLAUDE.md regla 4).
+// Versión 1 del esquema (H1).
 db.version(1).stores({
   cards: 'id, carril, arco, paso, modo, formato, importada_en',
   sessions: 'id, inicio, fin',
@@ -73,6 +85,41 @@ db.version(1).stores({
   daily: 'fecha',
   meta: 'key',
 })
+
+// Versión 2 (serie-v1): eventos con serie, tipo_carta, paso, salto_rapido e ignoro_pregunta.
+// La migración NO borra nada: solo agrega campos a lo que ya existe, calculándolos de tus datos.
+db.version(2).stores({
+  cards: 'id, carril, arco, paso, modo, formato, importada_en, serie',
+  events: '++id, session_id, card_id, carril, modo, ts, accion, serie, tipo_carta',
+}).upgrade(async (tx) => {
+  const cards = (await tx.table('cards').toArray()) as CardRow[]
+  await tx.table('cards').toCollection().modify((c: CardRow) => { if (c.serie === undefined) c.serie = c.data?.serie ?? null })
+  const eventos = (await tx.table('events').orderBy('id').toArray()) as EventRow[]
+  const completos = completarEventos(eventos, cards)
+  for (const e of completos) await tx.table('events').put(e)
+})
+
+// Rellena los campos v2 que falten en eventos viejos (se usa en la migración y al restaurar un respaldo).
+// Nunca sobrescribe un valor que ya exista.
+export function completarEventos(eventos: EventRow[], cards: CardRow[]): EventRow[] {
+  const porId = new Map(cards.map((c) => [c.id, c]))
+  const respondida = new Set<string>() // `${session_id}|${card_id}` ya contestada
+  return eventos.map((orig) => {
+    const e = { ...orig } as EventRow & Record<string, unknown>
+    const c = porId.get(e.card_id)
+    const sale = SALIDAS.includes(e.accion)
+    if (e.accion === 'responder') respondida.add(`${e.session_id}|${e.card_id}`)
+    if (e.serie === undefined) e.serie = c?.data?.serie ?? null
+    if (e.tipo_carta === undefined) e.tipo_carta = c?.data?.tipo_carta ?? null
+    if (e.paso === undefined) e.paso = c?.paso ?? null
+    if (e.salto_rapido === undefined) e.salto_rapido = sale ? e.dwell_ms < SALTO_RAPIDO_MS : null
+    if (e.ignoro_pregunta === undefined) {
+      const tienePregunta = !!(c?.data?.pregunta || c?.data?.tipo_carta === 'producir')
+      e.ignoro_pregunta = sale && tienePregunta ? !respondida.has(`${e.session_id}|${e.card_id}`) : null
+    }
+    return e
+  })
+}
 
 export async function getMeta<T>(key: string, fallback: T): Promise<T> {
   const row = await db.meta.get(key)
