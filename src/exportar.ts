@@ -1,7 +1,7 @@
 // Respaldo: un .json con TODAS las tablas (SPEC §10). Es la única copia fuera del iPhone.
 import { db, setMeta } from './db'
 
-export async function armarRespaldo(): Promise<File> {
+export async function armarRespaldo(prefijo = 'desliz-respaldo'): Promise<File> {
   const tablas = {
     cards: await db.cards.toArray(),
     sessions: await db.sessions.toArray(),
@@ -12,8 +12,9 @@ export async function armarRespaldo(): Promise<File> {
     meta: await db.meta.toArray(),
   }
   const json = JSON.stringify({ app: 'desliz', formato: 1, exportado: new Date().toISOString(), tablas })
-  const fecha = new Date().toISOString().slice(0, 10)
-  return new File([json], `desliz-respaldo-${fecha}.json`, { type: 'application/json' })
+  const d = new Date()
+  const fecha = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}-${String(d.getHours()).padStart(2, '0')}${String(d.getMinutes()).padStart(2, '0')}`
+  return new File([json], `${prefijo}-${fecha}.json`, { type: 'application/json' })
 }
 
 // En iPhone abre la hoja de Compartir ("Guardar en Archivos", AirDrop, etc.). En compu, descarga el archivo.

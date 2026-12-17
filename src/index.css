@@ -81,3 +81,13 @@ textarea { width: 100%; font: inherit; font-size: 16px; color: inherit; backgrou
 .progreso div { height: 100%; background: var(--c); }
 .saltado { align-self: flex-start; margin: 0 16px 4px; background: none; border: 0; padding: 4px 0; font-size: 13px; color: var(--tenue); text-decoration: underline; }
 .abre { margin: 10px 0 0; font-size: 15px; color: var(--tenue); font-style: italic; }
+.menu { position: fixed; inset: 0; z-index: 9; background: rgba(0,0,0,.5); display: flex; align-items: flex-end; }
+.menu .hoja { width: 100%; background: var(--panel); border-radius: 16px 16px 0 0; padding: 10px 16px calc(var(--sb) + 14px); display: flex; flex-direction: column; }
+.menu .hoja button { background: none; border: 0; border-bottom: 1px solid var(--borde); text-align: left; padding: 16px 4px; font-size: 18px; }
+.menu .hoja button:last-child { border-bottom: 0; font-size: 15px; }
+.patron table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.patron th, .patron td { text-align: left; padding: 6px 4px; border-bottom: 1px solid var(--borde); }
+.patron th { color: var(--tenue); font-weight: 500; }
+.patron input[type=number] { width: 110px; font: inherit; font-size: 16px; color: inherit; background: #0f0f14; border: 1px solid var(--borde); border-radius: 10px; padding: 10px; }
+.resumen { margin-top: 12px; font-family: ui-monospace, Menlo, monospace; font-size: 11px; white-space: pre; overflow-x: auto; }
+.peligro { background: #f87171; }

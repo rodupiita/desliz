@@ -12,9 +12,10 @@ interface Props {
   vista: Vista
   setVista: (v: Vista) => void
   abrirAjustes: () => void
+  abrirMenu: () => void
 }
 
-export function Feed({ vista, setVista, abrirAjustes }: Props) {
+export function Feed({ vista, setVista, abrirAjustes, abrirMenu }: Props) {
   const { card, actual } = vista
   const [arcos, setArcos] = useState<Record<string, { titulo: string }>>({})
   const [aviso, setAviso] = useState<string | null>(null)
@@ -94,7 +95,7 @@ export function Feed({ vista, setVista, abrirAjustes }: Props) {
   if (!card || !actual) {
     return (
       <div className="fin">
-        <button className="engrane" onClick={abrirAjustes} aria-label="Ajustes">⋯</button>
+        <button className="engrane" onClick={abrirMenu} aria-label="Menú">⋯</button>
         <h2>Se acabó el contenido</h2>
         <p>Viste las {vista.totalCartas} cartas que tienes. Pide el siguiente lote en tu chat con Claude e impórtalo.</p>
         {vista.bloqueados.length > 0 && <p className="tenue">Carriles en pausa por 😴: {vista.bloqueados.map((c) => NOMBRE_CARRIL[c]).join(', ')}. Vuelven en tu siguiente sesión.</p>}
@@ -126,7 +127,7 @@ export function Feed({ vista, setVista, abrirAjustes }: Props) {
       <header className="cabeza">
         <span className="chip">{NOMBRE_CARRIL[actual.carril]}</span>
         <span className="arco">{sv ? sv.titulo : `${arcos[card.arco]?.titulo ?? card.arco} · ${card.paso}/${total}`}</span>
-        <button className="engrane" onClick={abrirAjustes} aria-label="Ajustes">⋯</button>
+        <button className="engrane" onClick={abrirMenu} aria-label="Menú">⋯</button>
       </header>
       {sv && (
         <div className="serie-barra">
