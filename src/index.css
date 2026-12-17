@@ -71,3 +71,8 @@ textarea { width: 100%; font: inherit; font-size: 16px; color: inherit; backgrou
 .fila { display: flex; gap: 10px; flex-wrap: wrap; }
 .resultado { margin-top: 12px; padding: 10px 12px; background: var(--panel); border-radius: 10px; } .resultado.error { border: 1px solid #f87171; }
 .resultado p { margin: 4px 0; }
+.plegada { margin-top: 6px; align-self: flex-start; background: none; border: 1px dashed var(--borde); color: var(--tenue); border-radius: 10px; padding: 10px 14px; font-size: 15px; text-align: left; }
+.segmentos { display: flex; border: 1px solid var(--borde); border-radius: 10px; overflow: hidden; }
+.segmentos button { flex: 1; background: none; border: 0; padding: 10px 6px; font-size: 15px; color: var(--tenue); }
+.segmentos button + button { border-left: 1px solid var(--borde); }
+.segmentos .activo { background: var(--panel); color: inherit; font-weight: 600; }

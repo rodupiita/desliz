@@ -1,7 +1,7 @@
 // Motor del feed: sesiones, medición del tiempo en cada carta (dwell), registro de eventos
 // y elección de la siguiente carta. En H1 la elección es una ROTACIÓN SIMPLE de carriles;
 // en H2 la reemplaza src/recommender.ts (Thompson sampling, SPEC §8).
-import { db, getMeta, setMeta, type Accion, type CardRow, type Carril, type Energia, type EventRow, type SessionRow } from './db'
+import { db, getMeta, setMeta, type Accion, type CardRow, type Carril, type Energia, type EventRow, type ModoPreguntas, type SessionRow } from './db'
 import { importarLote } from './lote'
 import lote001 from '../content/desliz-lote-001.json'
 
@@ -28,6 +28,7 @@ export interface Vista {
   guardada: boolean
   bloqueados: Carril[]
   totalCartas: number
+  bloquea: boolean // la pregunta de esta carta impide avanzar hasta contestarla
 }
 
 let sesion: SessionRow
@@ -40,6 +41,28 @@ let salidasSesion: { card_id: string; carril: Carril; accion: Accion }[] = []
 let actual: Actual | null = null
 let cursor = 0
 let visibleDesde: number | null = null
+let modoPreguntas: ModoPreguntas = 'clave'
+
+// ---------- preguntas: cuáles bloquean ----------
+// "Clave" = tipo 'prediccion' o 'abierta', o carta marcada con clave: true.
+export function esClave(card: CardRow): boolean {
+  const p = card.data.pregunta
+  if (!p) return false
+  return p.tipo === 'prediccion' || p.tipo === 'abierta' || card.data.clave === true
+}
+
+function bloquea(card: CardRow): boolean {
+  if (!card.data.pregunta) return false
+  if (modoPreguntas === 'siempre') return true
+  if (modoPreguntas === 'nunca') return false
+  return esClave(card)
+}
+
+export async function setModoPreguntas(m: ModoPreguntas) {
+  modoPreguntas = m
+  await setMeta('preguntas', m)
+}
+export const getModoPreguntas = () => modoPreguntas
 
 // ---------- tiempo visible en la carta ----------
 function dwellAhora(): number {
@@ -79,6 +102,7 @@ async function cargar() {
     if (e.accion === 'guardar') guardadas.add(e.card_id)
     if (e.accion === 'responder') ultimaRespuesta.set(e.card_id, { correcta: e.correcta, sesion: ordenSesion.get(e.session_id) ?? 0 })
   }
+  modoPreguntas = await getMeta<ModoPreguntas>('preguntas', 'clave')
   cursor = await getMeta('rotacion-cursor', ROTACION.length - 1) // así la primera carta es del eje
   sesion = sesiones[sesiones.length - 1]
   salidasSesion = sesion
@@ -128,7 +152,9 @@ async function registrar(accion: Accion, extra: Partial<EventRow> = {}) {
   const ev: EventRow = {
     session_id: sesion.id, card_id: card.id, carril: actual.carril, modo: card.modo, ts,
     hora: d.getHours(), dia_semana: d.getDay(), energia: sesion.energia,
-    dwell_ms: dwell, completa: completa(card, dwell), accion, correcta: null, respuesta: null, ...extra,
+    dwell_ms: dwell, completa: completa(card, dwell), accion, correcta: null, respuesta: null,
+    ignoro_pregunta: SALIDAS.includes(accion) && card.data.pregunta ? !actual.respuesta : null,
+    ...extra,
   }
   sesion.fin = ts
   if (SALIDAS.includes(accion)) {
@@ -237,7 +263,10 @@ async function avanzar(evitar?: Carril) {
 
 function vista(): Vista {
   const card = cartaActual() ?? null
-  return { card, actual: actual ? { ...actual } : null, guardada: !!card && guardadas.has(card.id), bloqueados: bloqueados(), totalCartas: cards.length }
+  return {
+    card, actual: actual ? { ...actual } : null, guardada: !!card && guardadas.has(card.id), bloqueados: bloqueados(),
+    totalCartas: cards.length, bloquea: !!card && bloquea(card),
+  }
 }
 
 export async function arcosInfo() {

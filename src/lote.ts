@@ -36,6 +36,7 @@ export const cartaSchema = z.object({
   cuerpo: z.string(),
   media: media.optional(),
   pregunta: pregunta.optional(),
+  clave: z.boolean().optional(), // pregunta clave: bloquea el avance en modo "Solo clave"
   lectura_seg: z.number().positive().default(30),
 })
 export type Carta = z.infer<typeof cartaSchema>

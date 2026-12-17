@@ -30,7 +30,7 @@ export function Feed({ vista, setVista, abrirAjustes }: Props) {
     return () => clearTimeout(t)
   }, [aviso])
 
-  const pendiente = !!card?.data.pregunta && !actual?.respuesta
+  const pendiente = vista.bloquea && !actual?.respuesta
 
   async function hacer(fn: () => Promise<Vista>) {
     if (ocupado.current) return
@@ -155,6 +155,12 @@ function Pregunta({ vista, onResponder }: { vista: Vista; onResponder: (r: motor
   const p = vista.card!.data.pregunta!
   const r = vista.actual!.respuesta
   const [texto, setTexto] = useState(r?.texto ?? '')
+  const [abierta, setAbierta] = useState(false)
+
+  // Pregunta que no bloquea: se muestra plegada y es opcional.
+  if (!vista.bloquea && !r && !abierta) {
+    return <button className="plegada" onClick={() => setAbierta(true)}>Pregunta opcional · Contéstala si quieres ▾</button>
+  }
 
   if (p.tipo === 'abierta') {
     return (

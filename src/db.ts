@@ -44,7 +44,10 @@ export interface EventRow {
   accion: Accion
   correcta: boolean | null
   respuesta: string | null
+  ignoro_pregunta?: boolean | null // salió de una carta con pregunta sin contestarla (null = no tenía pregunta)
 }
+
+export type ModoPreguntas = 'siempre' | 'clave' | 'nunca'
 
 export interface ArmRow { key: string; a: number; b: number }
 export interface ProgressRow { arco: string; paso_actual: number }
