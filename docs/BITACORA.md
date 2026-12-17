@@ -10,7 +10,39 @@
 - **Pieza nueva:** `src/db.ts` define la base de datos (Dexie sobre IndexedDB, dentro del iPhone) y `src/motor.ts` mide el tiempo visible en cada carta (`dwell_ms`) y registra eventos. El service worker (lo genera `vite-plugin-pwa`) guarda la app en el teléfono para abrirla sin internet. La elección de carta es por ahora una rotación fija (`ROTACION` en `motor.ts`); en H2 la reemplaza `recommender.ts`.
 - **Lo que podrías cambiar tú:** en `src/motor.ts`, la lista `ROTACION = ['eje','variado','eje','ingles','repaso']` decide cuántas veces sale cada carril. Pon `'eje'` 3 veces y el eje dominará el feed.
 
-## Rama `serie-v1` · decisiones tomadas sin preguntar
+## Rama `serie-v1` (sin publicar; H2 en pausa)
+
+**T1 · Preguntas que no bloquean**
+- **Qué se hizo:** ajuste "Preguntas: Siempre / Solo clave / Nunca" (por defecto "Solo clave"). Las preguntas que no bloquean van plegadas: "Contéstala si quieres".
+- **Pieza nueva:** `esClave()` y `bloquea()` en `src/motor.ts` deciden qué pregunta frena el feed; cada salida guarda `ignoro_pregunta`.
+- **Lo que podrías cambiar tú:** en `esClave()`, quita `t === 'producir'` y "producir" dejará de bloquear.
+
+**T2 · Formato serie**
+- **Qué se hizo:** lotes con `series` y cartas con `serie`, `tipo_carta` y `abre`; barra "paso N/M", "Sigue: …", continuidad en orden, "Te saltaste el paso N · Volver", predicción antes de revelar y cartas "ayer".
+- **Pieza nueva:** la `cola` en `motor.ts` (cartas que salen antes que la rotación) y `pasosDeSerie()` (orden de la serie). El esquema zod en `src/lote.ts` sigue aceptando el lote-001 igual que antes.
+- **Lo que podrías cambiar tú:** `SALTO_RAPIDO_MS = 2000` en `src/db.ts` define qué cuenta como "saltarse" un paso.
+
+**T3 · Eventos más ricos**
+- **Qué se hizo:** los eventos guardan `serie`, `tipo_carta`, `paso`, `salto_rapido` e `ignoro_pregunta`.
+- **Pieza nueva:** la **migración** `db.version(2)` en `src/db.ts`: al abrir, Dexie actualiza la base del iPhone sin perder nada, y `completarEventos()` rellena los campos en eventos viejos.
+- **Lo que podrías cambiar tú:** nada sin migración. Si algún día cambias campos, se agrega `db.version(3)` con su `upgrade`.
+
+**T4 · Mi patrón, resumen y restaurar**
+- **Qué se hizo:** pantalla Mi patrón (minutos vs Reels, por carril y modo, hora × modo, brazos, series), campo "Reels hoy", "Copiar resumen para Claude" y "Restaurar desde respaldo".
+- **Pieza nueva:** `src/patron.ts` calcula todo y arma el bloque `DESLIZ·RESUMEN v1`; `src/restaurar.ts` valida el respaldo con zod y reemplaza las 7 tablas en una transacción.
+- **Lo que podrías cambiar tú:** `FRANJAS` en `patron.ts` define las franjas horarias de la tabla hora × modo.
+
+**T5 · Diseño intercambiable**
+- **Qué se hizo:** todo el estilo sale de variables (tokens) en `src/index.css`; temas Oscuro, Editorial y Terminal elegibles en Ajustes.
+- **Pieza nueva:** los bloques `[data-tema='…']` en `index.css` y `src/tema.ts`, que pone `data-tema` en la página.
+- **Lo que podrías cambiar tú:** en el bloque `editorial`, cambia `--acento: #9c3b1f` por otro color y verás todo el tema seguirlo.
+
+**T6 · Fixture DEMO**
+- **Qué se hizo:** `content/demo-serie.json` con 6 pasos sobre el termómetro digital y 2 cartas "ayer".
+- **Pieza nueva:** un lote de prueba separado de los reales; se importa a mano desde Ajustes.
+- **Lo que podrías cambiar tú:** escribe tu propia serie copiando su forma: `series` arriba y cartas con `serie`, `paso` y `tipo_carta`.
+
+### Decisiones tomadas sin preguntar
 - T1 · En modo **"Nunca"** las preguntas no desaparecen: quedan plegadas y opcionales, igual que las no clave en "Solo clave" (lo más conservador: no se pierde contenido).
 - T1 · `ignoro_pregunta` se guarda en cada salida (⇄, 😴, siguiente) de una carta con pregunta: `true` si no la contestaste, `false` si sí, `null` si la carta no tenía pregunta. Las acciones internas (➕, 🔖, 🔊) llevan `null`.
 - T2 · En cartas de serie, `arco` es opcional (toma el id de la serie), pero `carril` sigue siendo obligatorio: así la rotación sabe dónde ponerlas y el lote-001 importa igual que antes.
