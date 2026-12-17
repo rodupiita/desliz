@@ -48,7 +48,7 @@ export function Feed({ vista, setVista, abrirAjustes, abrirMenu }: Props) {
   function siguiente() {
     if (!card) return
     if (pendiente) {
-      setAviso('Contesta para seguir · o usa ⇄ / 😴')
+      setAviso('Contesta para seguir · o usa Otro carril / Me aburre')
       setSacudir(true)
       setTimeout(() => setSacudir(false), 400)
       return
@@ -98,7 +98,7 @@ export function Feed({ vista, setVista, abrirAjustes, abrirMenu }: Props) {
         <button className="engrane" onClick={abrirMenu} aria-label="Menú">⋯</button>
         <h2>Se acabó el contenido</h2>
         <p>Viste las {vista.totalCartas} cartas que tienes. Pide el siguiente lote en tu chat con Claude e impórtalo.</p>
-        {vista.bloqueados.length > 0 && <p className="tenue">Carriles en pausa por 😴: {vista.bloqueados.map((c) => NOMBRE_CARRIL[c]).join(', ')}. Vuelven en tu siguiente sesión.</p>}
+        {vista.bloqueados.length > 0 && <p className="tenue">Carriles en pausa por «Me aburre»: {vista.bloqueados.map((c) => NOMBRE_CARRIL[c]).join(', ')}. Vuelven en tu siguiente sesión.</p>}
         <button className="primario" onClick={abrirAjustes}>Importar lote</button>
       </div>
     )

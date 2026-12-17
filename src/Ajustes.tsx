@@ -5,6 +5,7 @@ import { armarRespaldo, entregarRespaldo } from './exportar'
 import { importarLote, type ResultadoImport } from './lote'
 import { restaurar, validarRespaldo, type Respaldo } from './restaurar'
 import * as motor from './motor'
+import { aplicarTema, guardarTema, TEMAS, temaActual, type Tema } from './tema'
 import type { ModoPreguntas } from './db'
 
 export function Ajustes({ cerrar, alImportar }: { cerrar: () => void; alImportar: () => void }) {
@@ -14,6 +15,7 @@ export function Ajustes({ cerrar, alImportar }: { cerrar: () => void; alImportar
   const [respaldo, setRespaldo] = useState<File | null>(null)
   const [msgExport, setMsgExport] = useState('')
   const [preguntas, setPreguntas] = useState<ModoPreguntas>(motor.getModoPreguntas())
+  const [tema, setTema] = useState<Tema>(temaActual())
   // Restaurar: archivo validado + respaldo automático de lo actual, listos antes de confirmar.
   const [rest, setRest] = useState<{ respaldo: Respaldo; nombre: string; previo: File } | null>(null)
   const [restErr, setRestErr] = useState<string[] | null>(null)
@@ -81,6 +83,15 @@ export function Ajustes({ cerrar, alImportar }: { cerrar: () => void; alImportar
       </header>
 
       <section>
+        <h2>Tema</h2>
+        <div className="segmentos">
+          {TEMAS.map(([v, t]) => (
+            <button key={v} className={tema === v ? 'activo' : ''} onClick={() => { setTema(v); aplicarTema(v); guardarTema(v) }}>{t}</button>
+          ))}
+        </div>
+      </section>
+
+      <section>
         <h2>Preguntas</h2>
         <div className="segmentos">
           {([['siempre', 'Siempre'], ['clave', 'Solo clave'], ['nunca', 'Nunca']] as const).map(([v, t]) => (
@@ -88,7 +99,7 @@ export function Ajustes({ cerrar, alImportar }: { cerrar: () => void; alImportar
           ))}
         </div>
         <p className="tenue">
-          {preguntas === 'siempre' && 'Toda pregunta hay que contestarla para avanzar (o usar ⇄ / 😴).'}
+          {preguntas === 'siempre' && 'Toda pregunta hay que contestarla para avanzar (o usar Otro carril / Me aburre).'}
           {preguntas === 'clave' && 'Solo bloquean las clave: predicción, abiertas o marcadas como clave. Las demás van plegadas y son opcionales.'}
           {preguntas === 'nunca' && 'Ninguna pregunta bloquea; todas van plegadas y son opcionales.'}
         </p>
