@@ -76,3 +76,8 @@ textarea { width: 100%; font: inherit; font-size: 16px; color: inherit; backgrou
 .segmentos button { flex: 1; background: none; border: 0; padding: 10px 6px; font-size: 15px; color: var(--tenue); }
 .segmentos button + button { border-left: 1px solid var(--borde); }
 .segmentos .activo { background: var(--panel); color: inherit; font-weight: 600; }
+.serie-barra { display: flex; align-items: center; gap: 10px; padding: 0 16px 6px; font-size: 12px; color: var(--tenue); }
+.progreso { flex: 1; height: 3px; background: var(--borde); border-radius: 2px; overflow: hidden; }
+.progreso div { height: 100%; background: var(--c); }
+.saltado { align-self: flex-start; margin: 0 16px 4px; background: none; border: 0; padding: 4px 0; font-size: 13px; color: var(--tenue); text-decoration: underline; }
+.abre { margin: 10px 0 0; font-size: 15px; color: var(--tenue); font-style: italic; }

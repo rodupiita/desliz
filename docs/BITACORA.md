@@ -13,3 +13,7 @@
 ## Rama `serie-v1` · decisiones tomadas sin preguntar
 - T1 · En modo **"Nunca"** las preguntas no desaparecen: quedan plegadas y opcionales, igual que las no clave en "Solo clave" (lo más conservador: no se pierde contenido).
 - T1 · `ignoro_pregunta` se guarda en cada salida (⇄, 😴, siguiente) de una carta con pregunta: `true` si no la contestaste, `false` si sí, `null` si la carta no tenía pregunta. Las acciones internas (➕, 🔖, 🔊) llevan `null`.
+- T2 · En cartas de serie, `arco` es opcional (toma el id de la serie), pero `carril` sigue siendo obligatorio: así la rotación sabe dónde ponerlas y el lote-001 importa igual que antes.
+- T2 · "Saltarse un paso" = salir con deslizar en **menos de 2 s**. "Volver" no registra salida de la carta que dejas (no la leíste); vuelve a salir justo después del paso recuperado, con su tiempo en 0.
+- T2 · Las cartas `producir` y `prediccion` cuentan como **clave** (bloquean en "Solo clave"). Una `producir` sin pregunta usa: "Explícalo con tus palabras…". En modo "Nunca", una `prediccion` ofrece "Ver el desenlace sin predecir".
+- T2 · Cartas `ayer`: se revisan una vez al día al abrir la app (o al empezar sesión nueva). Se toma la serie que avanzaste más tarde ayer y hasta 2 cartas `ayer` no vistas con `paso` ≤ el paso más alto que alcanzaste. Luego vuelve la carta que tenías abierta (su tiempo se reinicia). ⇄/😴 en una carta `ayer` descarta las demás `ayer` pendientes. Las `ayer` nunca salen por rotación.
