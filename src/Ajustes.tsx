@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import { db, getMeta, pedirPersistencia } from './db'
 import { armarRespaldo, entregarRespaldo } from './exportar'
 import { importarLote, type ResultadoImport } from './lote'
+import { buscarLotes, importarArchivo, importarDeIndice, type EntradaIndice, type ReporteLote } from './lote4'
 import { restaurar, validarRespaldo, type Respaldo } from './restaurar'
 import * as motor from './motor'
 import { aplicarTema, guardarTema, TEMAS, temaActual, type Tema } from './tema'
@@ -20,6 +21,31 @@ export function Ajustes({ cerrar, alImportar }: { cerrar: () => void; alImportar
   const [rest, setRest] = useState<{ respaldo: Respaldo; nombre: string; previo: File } | null>(null)
   const [restErr, setRestErr] = useState<string[] | null>(null)
   const [restMsg, setRestMsg] = useState('')
+  // Lotes de ventanas (v4): .zip / .md y «Buscar lotes nuevos»
+  const [rep4, setRep4] = useState<ReporteLote | null>(null)
+  const [busy4, setBusy4] = useState(false)
+  const [nuevos4, setNuevos4] = useState<EntradaIndice[] | null>(null)
+  const [msg4, setMsg4] = useState('')
+
+  async function elegirLote4(e: React.ChangeEvent<HTMLInputElement>) {
+    const f = e.target.files?.[0]
+    e.target.value = ''
+    if (!f) return
+    setBusy4(true); setRep4(null)
+    try { const r = await importarArchivo(f); setRep4(r); if (r.ok) alImportar() } finally { setBusy4(false) }
+  }
+  async function buscar4() {
+    setBusy4(true); setMsg4(''); setNuevos4(null)
+    try {
+      const { nuevos, todos } = await buscarLotes(import.meta.env.BASE_URL)
+      setNuevos4(nuevos)
+      setMsg4(nuevos.length ? '' : todos.length ? 'Ya tienes todos los lotes publicados.' : 'No hay lotes publicados.')
+    } catch (err) { setMsg4(`No se pudo buscar: ${(err as Error).message}`) } finally { setBusy4(false) }
+  }
+  async function traer4(e: EntradaIndice) {
+    setBusy4(true); setRep4(null)
+    try { const r = await importarDeIndice(import.meta.env.BASE_URL, e); setRep4(r); if (r.ok) { alImportar(); setNuevos4((n) => n?.filter((x) => x.lote !== e.lote) ?? null) } } finally { setBusy4(false) }
+  }
 
   async function elegirRespaldo(e: React.ChangeEvent<HTMLInputElement>) {
     const f = e.target.files?.[0]
@@ -106,7 +132,31 @@ export function Ajustes({ cerrar, alImportar }: { cerrar: () => void; alImportar
       </section>
 
       <section>
-        <h2>Importar lote</h2>
+        <h2>Lotes de ventanas</h2>
+        <div className="fila">
+          <button className="primario" disabled={busy4} onClick={buscar4}>Buscar lotes nuevos</button>
+          <label className="boton">Elegir .zip o .md<input type="file" accept=".zip,.md,application/zip,text/markdown" onChange={elegirLote4} hidden /></label>
+        </div>
+        {msg4 && <p className="tenue">{msg4}</p>}
+        {nuevos4?.map((e) => (
+          <div key={e.lote} className="fila">
+            <span>{e.lote}{e.creado ? ` · ${e.creado}` : ''}</span>
+            <button disabled={busy4} onClick={() => traer4(e)}>Importar</button>
+          </div>
+        ))}
+        {rep4 && (
+          <div className={`resultado ${rep4.ok ? '' : 'error'}`}>
+            {rep4.ok
+              ? <p>Lote {rep4.lote}: <strong>{rep4.ventanas}</strong> ventanas, <strong>{rep4.items}</strong> ítems de repaso, <strong>{rep4.invalidas.length}</strong> inválidas.</p>
+              : <p>No se importó. {rep4.errores.join(' · ')}</p>}
+            {rep4.invalidas.map((x) => <p key={x.nombre} className="tenue">✗ {x.nombre}: {x.errores.join(' | ')}</p>)}
+            {rep4.avisos.map((a, i) => <p key={i} className="tenue">⚠ {a}</p>)}
+          </div>
+        )}
+      </section>
+
+      <section>
+        <h2>Importar lote (cartas)</h2>
         <textarea value={texto} onChange={(e) => setTexto(e.target.value)} rows={5} placeholder="Pega aquí el JSON del lote…" />
         <div className="fila">
           <button className="primario" disabled={!texto.trim()} onClick={() => importar(texto)}>Importar texto</button>

@@ -2,6 +2,7 @@
 // Esta base es el producto principal de Desliz (SPEC §7): nunca se borra nada sin confirmación.
 import Dexie, { type EntityTable } from 'dexie'
 import type { Carta } from './lote'
+import type { Nivel, Recall, Ventana } from './ventana'
 
 export type Carril = 'eje' | 'ingles' | 'variado' | 'repaso'
 export type Modo = 'complejo' | 'suelto' | 'reflexivo' | 'practico'
@@ -65,7 +66,111 @@ export interface DailyRow { fecha: string; reels_min: number | null; desliz_min:
 // pero vive en la misma base para que el respaldo (exportar) lo incluya todo.
 export interface MetaRow { key: string; value: unknown }
 
+// ======================================================================
+// v4 (EXP-01): ventanas, experimento y eventos por bloque. Tablas NUEVAS: no se toca nada de lo anterior.
+// ======================================================================
+export type Franja = '6-12' | '12-18' | '18-24' | '0-6'
+export type Confianza = 'adivine' | 'creo' | 'seguro'
+
+export interface VentanaRow {
+  id: string
+  curso: string
+  fase: string | null
+  orden: number
+  experimento: string | null
+  lote: string
+  importada_en: number
+  data: Ventana
+}
+
+export interface RepasoLog {
+  ts: number
+  ok: boolean
+  calif: 'bien' | 'casi' | 'mal' | null // solo en ítems abiertos
+  confianza: Confianza | null
+  ms: number
+  clase_error: string | null
+}
+
+export interface ItemRow {
+  id: string
+  ventana: string
+  concepto: string
+  nivel: Nivel
+  fuente: string
+  proxima: number | null // ts del próximo repaso (null = aún sin programar)
+  fsrs: Record<string, unknown> | null // estado de ts-fsrs (fechas como ISO)
+  historial: RepasoLog[]
+  programado_ts: number | null // cuándo se programó (al cerrar la ventana, si se vio ≥ 50 %)
+  data: Recall
+}
+
+export interface EventoRow {
+  id?: number
+  sesion: string
+  ts: number
+  experimento: string | null
+  dia_exp: number | null
+  fase: string | null
+  ventana: string | null
+  bloque: string | null
+  tipo_bloque: string | null
+  cond: Record<string, string> | null
+  accion: string
+  valor: unknown
+  confianza: Confianza | null
+  clase_error: string | null
+  ms_respuesta: number | null
+  visible_ms: number | null
+  entradas: number | null
+  palabras: number | null
+  min_en_sesion: number
+  idx_en_sesion: number // número de ventana dentro de la sesión (1, 2, 3…)
+  franja: Franja
+  energia: Energia // '?' = sin check-in
+}
+
+export interface SesionV4Row { id: string; inicio: number; fin: number; energia: Energia; minutos: number }
+export interface AssetRow { ruta: string; blob: Blob; mime: string; lote: string }
+export interface LoteRow { lote: string; version_formato: string; creado: string; importado_en: number; experimento: string | null; ventanas: number; avisos: string[] }
+export interface FaseDef { id: string; dia: number; titulo: string; ventanas: string[] }
+export interface PendienteDef { id: string; dia: number; titulo: string }
+export interface ExperimentoRow {
+  id: string
+  titulo: string
+  protocolo: string | null // nombre del archivo
+  protocolo_md: string | null // su texto
+  inicio: string
+  dia1: string | null // fecha local (AAAA-MM-DD) del primer uso: día 1 del experimento
+  cursos: { id: string; titulo: string; area?: string; meta?: string; prerequisitos: string[] }[]
+  fases: FaseDef[]
+  pendientes: PendienteDef[]
+  lotes: string[]
+  adelantadas: Record<string, number> // fase → ts en que se abrió con «Abrir ya»
+}
+export interface AvanceRow {
+  ventana: string
+  estado: 'en_curso' | 'terminada' | 'saltada'
+  visitas: number
+  primera_vez: number
+  ultima_vez: number
+  terminada_ts: number | null
+  pct_visto: number // fracción de bloques no saltados (0–1)
+  durmio: number // veces que se marcó 😴
+  reencolada: boolean // ya volvió una vez tras un 😴
+}
+export interface NotaRow { id?: number; ventana: string; bloque: string | null; texto: string; ts: number }
+
 export const db = new Dexie('desliz') as Dexie & {
+  ventanas: EntityTable<VentanaRow, 'id'>
+  items: EntityTable<ItemRow, 'id'>
+  eventos: EntityTable<EventoRow, 'id'>
+  sesiones: EntityTable<SesionV4Row, 'id'>
+  assets: EntityTable<AssetRow, 'ruta'>
+  lotes: EntityTable<LoteRow, 'lote'>
+  experimentos: EntityTable<ExperimentoRow, 'id'>
+  avance: EntityTable<AvanceRow, 'ventana'>
+  notas: EntityTable<NotaRow, 'id'>
   cards: EntityTable<CardRow, 'id'>
   sessions: EntityTable<SessionRow, 'id'>
   events: EntityTable<EventRow, 'id'>
@@ -97,6 +202,20 @@ db.version(2).stores({
   const eventos = (await tx.table('events').orderBy('id').toArray()) as EventRow[]
   const completos = completarEventos(eventos, cards)
   for (const e of completos) await tx.table('events').put(e)
+})
+
+// Versión 3 (EXP-01): SOLO agrega tablas. No toca cards/events/sessions/arms/progress/daily/meta ni ningún dato.
+// (Dexie no puede renombrar tablas, y el historial es el producto: por eso las tablas de v4 son nuevas.)
+db.version(3).stores({
+  ventanas: 'id, curso, fase, orden, experimento, importada_en',
+  items: 'id, ventana, concepto, proxima',
+  eventos: '++id, sesion, ventana, accion, ts, experimento',
+  sesiones: 'id, inicio, fin',
+  assets: 'ruta',
+  lotes: 'lote',
+  experimentos: 'id',
+  avance: 'ventana',
+  notas: '++id, ventana, bloque, ts',
 })
 
 // Rellena los campos v2 que falten en eventos viejos (se usa en la migración y al restaurar un respaldo).
