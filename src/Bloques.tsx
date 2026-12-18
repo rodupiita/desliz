@@ -18,7 +18,7 @@ export const CtxV = createContext<CtxVentana | null>(null)
 const useC = () => useContext(CtxV)!
 
 // ---------- utilidades ----------
-interface Opc { opciones?: string[]; correcta?: number; clases?: string[]; explica?: string; momento?: string; retro?: unknown; pregunta?: string; enunciado?: string }
+interface Opc { concepto?: string; nivel?: string; opciones?: string[]; correcta?: number; clases?: string[]; explica?: string; momento?: string; retro?: unknown; pregunta?: string; enunciado?: string }
 const D = (b: Bloque) => (b.d ?? {}) as Record<string, any> // eslint-disable-line @typescript-eslint/no-explicit-any
 
 function barajar<T>(a: T[]): T[] {
@@ -53,7 +53,7 @@ function Pregunta({ b, texto, accion, revela, conConfianza }: { b: Bloque; texto
     const ok = i === d.correcta
     fila.current = registrar({
       accion, bloque: b, ms_respuesta: Math.round(c.m.msVisibles(b.id)), clase_error: ok ? null : (d.clases?.[i] ?? null),
-      valor: { elegida: i, correcta: ok, clase: d.clases?.[i] ?? null, orden_mostrado: orden, texto_elegido: d.opciones![i], momento: d.momento ?? null, revela },
+      valor: { concepto: d.concepto ?? null, nivel: d.nivel ?? null, elegida: i, correcta: ok, clase: d.clases?.[i] ?? null, orden_mostrado: orden, texto_elegido: d.opciones![i], momento: d.momento ?? null, revela },
     })
   }
   async function marcar(x: Confianza | 'omitida') {

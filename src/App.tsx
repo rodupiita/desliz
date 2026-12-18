@@ -4,10 +4,11 @@ import { db, pedirPersistencia } from './db'
 import { Experimento } from './Experimento'
 import { Feed } from './Feed'
 import { MiPatron } from './MiPatron'
+import { Reporte } from './Reporte'
 import * as motor from './motor'
 import type { Vista } from './motor'
 
-type Pantalla = 'feed' | 'menu' | 'patron' | 'ajustes'
+type Pantalla = 'feed' | 'menu' | 'patron' | 'ajustes' | 'reporte'
 
 export default function App() {
   const [vista, setVista] = useState<Vista | null>(null)
@@ -65,6 +66,7 @@ export default function App() {
           <div className="hoja" onClick={(e) => e.stopPropagation()}>
             {hayExp && modo === 'cartas' && <button onClick={() => cambiarModo('exp')}>Volver al experimento</button>}
             {hayExp && modo === 'exp' && <button onClick={() => cambiarModo('cartas')}>Otro contenido (cartas)</button>}
+            <button onClick={() => ir('reporte')}>Reporte de hoy</button>
             <button onClick={() => ir('patron')}>Mi patrón</button>
             <button onClick={() => ir('ajustes')}>Ajustes</button>
             <button className="tenue" onClick={() => ir('feed')}>Volver al feed</button>
@@ -72,6 +74,7 @@ export default function App() {
         </div>
       )}
       {pantalla === 'patron' && <MiPatron cerrar={() => ir('feed')} />}
+      {pantalla === 'reporte' && <Reporte cerrar={() => ir('feed')} />}
       {pantalla === 'ajustes' && <Ajustes cerrar={() => ir('feed')} alImportar={async () => {
         setVista(await motor.recargar())
         const hay = (await db.experimentos.count()) > 0

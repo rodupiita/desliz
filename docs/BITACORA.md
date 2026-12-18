@@ -82,3 +82,13 @@
 - Qué se hizo: «Abrir laboratorio» abre una capa a pantalla completa con un iframe `sandbox="allow-scripts"` (sin allow-same-origin) sobre una URL `blob:`; manda la config por hash y por postMessage, y registra cada mensaje del lab (`listo`, `intento`, `pista`, `fin`) como evento `lab`.
 - Pieza nueva: `src/LabHost.tsx`. Solo acepta mensajes del iframe que abrió (`event.source`) con `fuente: desliz-lab`. Si el lab no alcanza a mandar su `fin` al cerrar, lo registra la app con `motivo: salio` (u `origen: anfitrion`).
 - Rod podría cambiar: nada; el lab (`labs/control-lab.html`) no se toca. Riesgo sin probar: WebKit/iPhone (aquí solo hay Chromium).
+
+## EXP-01 · Paso F — exportar el experimento (v4.1 §8.6)
+- Qué se hizo: Ajustes → «Exportar experimento (.json)» arma el archivo `desliz-exp/1` (ventanas, ítems, sesiones, todos los eventos, historial FSRS, diario) y lo entrega con la hoja de compartir o como descarga. Son dos toques a propósito (preparar y luego guardar) porque iOS exige que «compartir» salga directo de un toque. Además agregué `notas`, `avance` y `calendario`; no estorban al formato.
+- Pieza nueva: `src/expexport.ts`. El respaldo completo y «Restaurar» ahora también cubren las tablas del experimento (los assets viajan en base64); un respaldo viejo, sin esas tablas, no borra el experimento.
+- Rod podría cambiar: el nombre del archivo (`desliz-exp-EXP-01-<fecha>.json`) en `src/expexport.ts`. Los `ts` de eventos van en milisegundos (epoch); los de `fsrs` en ISO.
+
+## EXP-01 · Paso G — Reporte «Hoy» y RESUMEN v2 (v4 §7.5)
+- Qué se hizo: menú ⋯ → «Reporte de hoy» muestra solo tarjetas con datos (minutos, Reels anotados en Mi patrón, sesiones, ventanas, racha, dónde más tiempo, dónde te atoraste). «Copiar resumen para Claude» copia el formato DESLIZ·RESUMEN v2 (≈20 líneas) sin mostrarlo.
+- Regla propia (v4.1 §3 gana sobre v4): mientras no termine el examen (fase EX completa) el reporte no muestra aciertos ni porcentajes; el resumen sí los lleva porque es para Claude. En el resumen un porcentaje con menos de 3 datos sale como «-».
+- Pieza nueva: `src/resumen.ts` (métricas y `diario`, una fila por día que se actualiza al cerrar cada ventana) y `src/Reporte.tsx`. No hice la aparición automática del Hoy a las 21:00 ni los reportes Semana/Mes/Año (van a `docs/IDEAS.md`).

@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'react'
 import { db, getMeta, pedirPersistencia } from './db'
 import { armarRespaldo, entregarRespaldo } from './exportar'
+import { armarExperimento } from './expexport'
 import { importarLote, type ResultadoImport } from './lote'
 import { buscarLotes, importarArchivo, importarDeIndice, type EntradaIndice, type ReporteLote } from './lote4'
 import { restaurar, validarRespaldo, type Respaldo } from './restaurar'
@@ -15,6 +16,8 @@ export function Ajustes({ cerrar, alImportar }: { cerrar: () => void; alImportar
   const [stats, setStats] = useState<{ cartas: number; eventos: number; sesiones: number; persistente: boolean; ultimoExport: number | null } | null>(null)
   const [respaldo, setRespaldo] = useState<File | null>(null)
   const [msgExport, setMsgExport] = useState('')
+  const [expFile, setExpFile] = useState<File | null>(null)
+  const [msgExp, setMsgExp] = useState('')
   const [preguntas, setPreguntas] = useState<ModoPreguntas>(motor.getModoPreguntas())
   const [tema, setTema] = useState<Tema>(temaActual())
   // Restaurar: archivo validado + respaldo automático de lo actual, listos antes de confirmar.
@@ -147,7 +150,7 @@ export function Ajustes({ cerrar, alImportar }: { cerrar: () => void; alImportar
         {rep4 && (
           <div className={`resultado ${rep4.ok ? '' : 'error'}`}>
             {rep4.ok
-              ? <p>Lote {rep4.lote}: <strong>{rep4.ventanas}</strong> ventanas, <strong>{rep4.items}</strong> ítems de repaso, <strong>{rep4.invalidas.length}</strong> inválidas.</p>
+              ? <p>Lote {rep4.lote}: <strong>{rep4.ventanas}</strong> ventanas, <strong>{rep4.items}</strong> ítems de repaso, <strong>{rep4.invalidas.filter((x) => x.nombre !== 'lote.yml').length}</strong> inválidas.</p>
               : <p>No se importó. {rep4.errores.join(' · ')}</p>}
             {rep4.invalidas.map((x) => <p key={x.nombre} className="tenue">✗ {x.nombre}: {x.errores.join(' | ')}</p>)}
             {rep4.avisos.map((a, i) => <p key={i} className="tenue">⚠ {a}</p>)}
@@ -172,6 +175,21 @@ export function Ajustes({ cerrar, alImportar }: { cerrar: () => void; alImportar
             ) : <p>{res.error}</p>}
           </div>
         )}
+      </section>
+
+      <section>
+        <h2>Exportar experimento</h2>
+        <p className="tenue">Un .json con todo lo medido (eventos, repasos, notas) para analizarlo en el chat. Nada sale del teléfono si no lo compartes.</p>
+        {!expFile ? (
+          <button className="primario" onClick={async () => { setExpFile((await armarExperimento()).file); setMsgExp('') }}>Exportar experimento (.json)</button>
+        ) : (
+          <button className="primario" onClick={async () => {
+            const r = await entregarRespaldo(expFile)
+            setMsgExp(r === 'cancelado' ? 'Cancelado.' : 'Listo ✓')
+            if (r !== 'cancelado') setExpFile(null)
+          }}>Guardar {expFile.name} ({Math.ceil(expFile.size / 1024)} KB)</button>
+        )}
+        {msgExp && <p className="tenue">{msgExp}</p>}
       </section>
 
       <section>

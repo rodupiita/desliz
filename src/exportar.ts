@@ -1,8 +1,27 @@
 // Respaldo: un .json con TODAS las tablas (SPEC §10). Es la única copia fuera del iPhone.
 import { db, setMeta } from './db'
 
+async function aBase64(b: Blob): Promise<string> {
+  const u8 = new Uint8Array(await b.arrayBuffer())
+  let s = ''
+  for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode(...u8.subarray(i, i + 0x8000))
+  return btoa(s)
+}
+
 export async function armarRespaldo(prefijo = 'desliz-respaldo'): Promise<File> {
+  // Tablas del experimento (v4): los assets (labs, audio) van en base64 porque un Blob no cabe en JSON.
+  const assets = await Promise.all((await db.assets.toArray()).map(async (a) => ({ ruta: a.ruta, mime: a.mime, lote: a.lote, base64: await aBase64(a.blob) })))
   const tablas = {
+    ventanas: await db.ventanas.toArray(),
+    items: await db.items.toArray(),
+    eventos: await db.eventos.toArray(),
+    sesiones: await db.sesiones.toArray(),
+    assets,
+    lotes: await db.lotes.toArray(),
+    experimentos: await db.experimentos.toArray(),
+    avance: await db.avance.toArray(),
+    notas: await db.notas.toArray(),
+    diario: await db.diario.toArray(),
     cards: await db.cards.toArray(),
     sessions: await db.sessions.toArray(),
     events: await db.events.toArray(),

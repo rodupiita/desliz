@@ -29,7 +29,7 @@ export function Repaso({ item, ventana, exp, alTerminar }: { item: ItemRow; vent
     const nuevo = await calificarRepaso(item, calif, { confianza, ms: ms.current, clase_error: clase })
     await registrar({
       accion: 'recall', ventana: ventana?.data ?? null, experimento: exp, fase: ventana?.fase ?? null, confianza, clase_error: clase, ms_respuesta: ms.current,
-      valor: { item: item.id, concepto: item.concepto, nivel: item.nivel, ok, calif, elegida, orden_mostrado: abierta ? null : orden, n_repaso: nuevo.historial.length, horas_desde_programado: item.programado_ts ? Math.round((Date.now() - item.programado_ts) / 360000) / 10 : null },
+      valor: { item: item.data.id, concepto: item.concepto, nivel: item.nivel, ok, calif, elegida, orden_mostrado: abierta ? null : orden, n_repaso: nuevo.historial.length, horas_desde_programado: item.programado_ts ? Math.round((Date.now() - item.programado_ts) / 360000) / 10 : null },
     })
   }
   function elegir(i: number) { if (el != null) return; ms.current = Date.now() - t0.current; setEl(i) }

@@ -3,7 +3,8 @@ import { createEmptyCard, fsrs, generatorParameters, Rating, type Card, type Gra
 import { db, getMeta, setMeta, type AvanceRow, type ExperimentoRow, type FaseDef, type ItemRow, type VentanaRow } from './db'
 import type { Medidor } from './medidor'
 import { SALTO_MS } from './medidor'
-import { diaExp, hoyLocal, registrar, setExperimentoRow } from './registro'
+import { diaExp, guardarSesion, hoyLocal, registrar, setExperimentoRow } from './registro'
+import { actualizarDiario } from './resumen'
 import type { Ventana } from './ventana'
 
 export const PRIMER_REPASO_MS = 20 * 3600_000 // primer repaso ≥ 20 h después de ver la fuente (protocolo H1)
@@ -70,6 +71,8 @@ export async function cerrarVentana(v: Ventana, m: Medidor, respondidos: Set<str
     accion: 'ventana_vista', ventana: v, valor: { total_ms: Math.round(total), completa, salto_rapido: total < 3000, pct_visto: Math.round(pct * 100) / 100, terminada, motivo, bloques_saltados: m.saltados(), umbral_salto_ms: SALTO_MS },
   })
   if (pct >= 0.5) await programarRepasos(v)
+  await guardarSesion()
+  await actualizarDiario()
   return { pct }
 }
 
@@ -163,4 +166,10 @@ export async function marcarTerminada(v: Ventana, pct: number) {
   const a = await db.avance.get(v.id)
   if (a && a.estado !== 'terminada') await db.avance.put({ ...a, estado: 'terminada', terminada_ts: Date.now(), pct_visto: Math.max(a.pct_visto, pct) })
   if (pct >= 0.5) await programarRepasos(v)
+}
+
+/** Probabilidad de recordar el ítem ahora (0–1), según FSRS. null si aún no se programó. */
+export function retencion(it: ItemRow, ahora = new Date()): number | null {
+  if (!it.fsrs || !it.programado_ts) return null
+  return f.get_retrievability(deJson(it.fsrs), ahora, false)
 }

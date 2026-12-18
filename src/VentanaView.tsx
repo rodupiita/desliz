@@ -83,7 +83,8 @@ export function VentanaView({ fila, onSiguiente, onAnterior, abrirMenu }: Props)
     onSiguiente()
   }
   function dar(msg: string) { setAviso(msg); setTimeout(() => setAviso(''), 1800) }
-  async function meGusta() { const n = !like; setLike(n); await registrar({ accion: 'like', valor: { activo: n } }); dar(n ? '♥ Anotado' : 'Quitado') }
+  const bloqueActual = () => v.bloques.find((x) => x.id === m?.actual()) ?? null
+  async function meGusta() { const n = !like; setLike(n); await registrar({ accion: 'like', bloque: bloqueActual(), valor: { activo: n } }); dar(n ? '♥ Anotado' : 'Quitado') }
   async function guardar() { const n = !fav; setFav(n); await registrar({ accion: 'favorito', valor: { activo: n } }); dar(n ? '🔖 Guardada' : 'Quitada') }
   async function escuchar() {
     if (!m) return

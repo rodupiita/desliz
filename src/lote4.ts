@@ -62,11 +62,20 @@ export async function importarArchivos(files: Map<string, Uint8Array>): Promise<
     const res = parsearVentana(strFromU8(files.get(n)!), n, ctx)
     if (res.ok) { ventanas.push(res.ventana); rep.avisos.push(...res.avisos) } else rep.invalidas.push({ nombre: n, errores: res.errores })
   }
-  // ids repetidos dentro del lote
+  // Reglas de conjunto (como el validador): id repetido, ventana que lote.yml no lista, ítem repetido.
+  const listadas = new Set(manif.fases.flatMap((f) => f.ventanas))
   const vistos = new Set<string>()
+  const itemsVistos = new Set<string>()
   for (const v of [...ventanas]) {
-    if (vistos.has(v.id)) { rep.invalidas.push({ nombre: v.id, errores: [`id de ventana repetido: ${v.id}`] }); ventanas.splice(ventanas.indexOf(v), 1) } else vistos.add(v.id)
+    const errs: string[] = []
+    if (vistos.has(v.id)) errs.push(`id de ventana repetido: ${v.id}`)
+    else if (manif.experimento && !listadas.has(v.id)) errs.push(`${v.id} no está en lote.yml`)
+    for (const r of v.recall) if (itemsVistos.has(r.id)) errs.push(`${v.id}:${r.id}: id de ítem repetido`)
+    if (errs.length) { rep.invalidas.push({ nombre: `ventanas/${v.id}`, errores: errs }); ventanas.splice(ventanas.indexOf(v), 1); continue }
+    vistos.add(v.id)
+    for (const r of v.recall) itemsVistos.add(r.id)
   }
+  for (const id of listadas) if (!vistos.has(id)) rep.invalidas.push({ nombre: 'lote.yml', errores: [`lote.yml lista ${id} pero no hay ventana válida`] })
   if (!ventanas.length) { rep.errores.push('Ninguna ventana válida'); return rep }
 
   const protoNombre = manif.experimento?.protocolo
@@ -137,7 +146,7 @@ export async function importarMd(texto: string, nombre: string): Promise<Reporte
     await db.items.put(previo ? { ...previo, concepto: r.concepto, nivel: r.nivel, fuente: r.fuente, data: r } : { id, ventana: v.id, concepto: r.concepto, nivel: r.nivel, fuente: r.fuente, proxima: null, fsrs: null, historial: [], programado_ts: null, data: r })
     rep.items++
   }
-  rep.lote = 'suelta'; rep.ventanas = 1; rep.avisos = res.avisos; rep.ok = true
+  rep.lote = 'suelta'; rep.ventanas = 1; rep.avisos = [...res.avisos, 'Ventana suelta guardada: solo se muestra dentro de un lote con experimento.']; rep.ok = true
   return rep
 }
 
