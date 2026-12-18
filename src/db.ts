@@ -159,6 +159,7 @@ export interface AvanceRow {
   durmio: number // veces que se marcó 😴
   reencolada: boolean // ya volvió una vez tras un 😴
 }
+export interface DiarioRow { fecha: string; reels_min: number | null; desliz_min: number; resumen: unknown }
 export interface NotaRow { id?: number; ventana: string; bloque: string | null; texto: string; ts: number }
 
 export const db = new Dexie('desliz') as Dexie & {
@@ -171,6 +172,7 @@ export const db = new Dexie('desliz') as Dexie & {
   experimentos: EntityTable<ExperimentoRow, 'id'>
   avance: EntityTable<AvanceRow, 'ventana'>
   notas: EntityTable<NotaRow, 'id'>
+  diario: EntityTable<DiarioRow, 'fecha'>
   cards: EntityTable<CardRow, 'id'>
   sessions: EntityTable<SessionRow, 'id'>
   events: EntityTable<EventRow, 'id'>
@@ -216,6 +218,7 @@ db.version(3).stores({
   experimentos: 'id',
   avance: 'ventana',
   notas: '++id, ventana, bloque, ts',
+  diario: 'fecha',
 })
 
 // Rellena los campos v2 que falten en eventos viejos (se usa en la migración y al restaurar un respaldo).

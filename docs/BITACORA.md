@@ -62,3 +62,23 @@
 - Qué se hizo: la app importa `.zip` de lote (o una ventana `.md` suelta) desde Ajustes → «Lotes de ventanas», valida con las reglas del validador Python (12 ventanas, 32 ítems, 0 inválidas, 4 avisos en `exp01-parte1`, igual que Python), limpia los SVG (sin scripts ni `on*`, ids con prefijo) y guarda labs/audio como assets. Una ventana inválida no tumba el lote; reimportar conserva el historial.
 - Pieza nueva: migración Dexie **v3, solo aditiva** (tablas `ventanas, items, eventos, sesiones, assets, lotes, experimentos, avance, notas`; nada de lo viejo se toca). `src/ventana.ts` (parser+zod), `src/sanear.ts` (SVG), `src/lote4.ts` (importador y «Buscar lotes nuevos» → `lotes/indice.json`).
 - Rod podría cambiar: los límites de palabras (aviso >110, error >200) están en `src/ventana.ts`; las cartas viejas y la demo siguen como «otro contenido». Definición propia: un SVG con script se **limpia y avisa** (el validador Python lo marca error).
+
+## EXP-01 · Paso B — render de bloques y flujos (v4.1 §8.2)
+- Qué se hizo: los 10 tipos de bloque funcionan (texto, diagrama por pasos, audio mp3/voz, predicción e ítem con confianza, ejemplo, problema con pistas/reloj/autocalificación, producir, inglés, lab). Opciones barajadas con «No lo sé» siempre al final; el orden mostrado y el índice original quedan en el evento.
+- Pieza nueva: `src/Bloques.tsx` (un componente por tipo), `src/VentanaView.tsx` (columna de bloques, barra ♥ 🔖 🔊 💬 😴 con etiquetas de texto, pie con «Sigue», ¿Cómo se sintió? y Siguiente) y el check-in de energía de 1 toque (se hereda si la sesión anterior terminó hace <45 min).
+- Rod podría cambiar: estilos en el final de `src/index.css` (clases `.bloque`, `.opcion`, `.v-barra`). Decisiones propias: un diagrama con `pasos=N` muestra p1 al inicio, así que son N−1 toques; «Ver solución» muestra la solución y la autocalificación sale tras «Ya lo intenté»; «terminada» = llegar al pie.
+
+## EXP-01 · Paso C — medición y eventos (v4.1 §8.3)
+- Qué se hizo: cada bloque se mide con IntersectionObserver (≥60 % visible, o ≥60 % de la pantalla si el bloque es más alto) solo con la pestaña visible y actividad en los últimos 90 s; pasado ese tiempo se pausa y se registra `pausa_inactividad`. Una fila `bloque_visto` por bloque y visita, actualizada en sitio (visible_ms, entradas, salto <300 ms, atípico >10× esperado).
+- Pieza nueva: `src/medidor.ts` y `src/registro.ts` (sesión nueva tras 10 min, franja, energía, día del experimento, idx/min en sesión). Evento extra `ventana_vista` al cerrar cada visita (total_ms, completa, salto_rapido, pct_visto, terminada) y `ignorada` para predicciones/ítems que se vieron y no se contestaron.
+- Rod podría cambiar: los umbrales (`SALTO_MS`, `ATIPICO_X`, `INACTIVIDAD_MS`) están arriba de `src/medidor.ts` y `src/registro.ts`. Los eventos del experimento van a la tabla nueva `eventos`; las cartas de siempre siguen en `events`.
+
+## EXP-01 · Paso D — calendario y repasos FSRS (v4.1 §8.4, v4 §7.3)
+- Qué se hizo: el feed del experimento sigue el orden repasos vencidos (máx. 3 por día) → ventana de la fase disponible más antigua → «Listo por hoy» con **Abrir ya** (`adelanto_fase`) y **Seguir con otro contenido**. El día 1 es la fecha local en que se muestra la primera ventana. Una ventana vista <50 % no programa repasos; si sí, el primer repaso cae 20 h después de cerrarla.
+- Pieza nueva: `src/expmotor.ts` (calendario, avance, ts-fsrs con retención 0.90 sin fuzz: ✓→Good, casi→Hard, ✗/no sé→Again, lo fallado vuelve en 1 día y lo acertado en ~3), `src/Repaso.tsx`, `src/Experimento.tsx`.
+- Rod podría cambiar: `MAX_REPASOS_DIA` y `PRIMER_REPASO_MS` en `src/expmotor.ts`. Definición propia: 😴 reencola la ventana una vez al final de su fase; la segunda vez queda «saltada».
+
+## EXP-01 · Paso E — anfitrión de laboratorios (v4.1 §8.5)
+- Qué se hizo: «Abrir laboratorio» abre una capa a pantalla completa con un iframe `sandbox="allow-scripts"` (sin allow-same-origin) sobre una URL `blob:`; manda la config por hash y por postMessage, y registra cada mensaje del lab (`listo`, `intento`, `pista`, `fin`) como evento `lab`.
+- Pieza nueva: `src/LabHost.tsx`. Solo acepta mensajes del iframe que abrió (`event.source`) con `fuente: desliz-lab`. Si el lab no alcanza a mandar su `fin` al cerrar, lo registra la app con `motivo: salio` (u `origen: anfitrion`).
+- Rod podría cambiar: nada; el lab (`labs/control-lab.html`) no se toca. Riesgo sin probar: WebKit/iPhone (aquí solo hay Chromium).

@@ -32,6 +32,7 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ['**/*.{js,css,html,png,svg,json}'],
+        globIgnores: ['lotes/**'], // los lotes se piden en vivo (Buscar lotes nuevos), no se guardan en el precache
         navigateFallback: '/desliz/index.html',
       },
     }),
