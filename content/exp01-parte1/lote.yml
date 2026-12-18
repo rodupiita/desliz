@@ -1,0 +1,27 @@
+lote: exp01-parte1
+version_formato: "4.1"
+creado: "2026-12-17"
+experimento:
+  id: EXP-01
+  titulo: "Lazo cerrado: cómo aprende Rod"
+  protocolo: evaluacion.md
+  inicio: primer_uso      # el día 1 es el primer día que abres la app después de importar
+cursos:
+  - id: control
+    titulo: "Lazo cerrado: cómo se domina lo que se mueve"
+    area: ingenieria
+    meta: "Diagnosticar cualquier sistema como un lazo, predecir qué hará un controlador P, PI o PID y sintonizar uno hasta cumplir una especificación."
+    prerequisitos: []
+fases:
+  - {id: F0, dia: 1, titulo: "Antes de empezar", ventanas: [c00]}
+  - {id: F1, dia: 1, titulo: "Ver el lazo", ventanas: [c01, c02, c03, c04, c05]}
+  - {id: F2, dia: 2, titulo: "Las tres ideas del PID", ventanas: [c06, c07, c08, c09, c10, c11]}
+pendientes:            # llegan en exp01-parte2, con el mismo experimento.id
+  - {id: F3, dia: 3, titulo: "Estabilidad y el cohete"}
+  - {id: F4, dia: 4, titulo: "Transferir y diseñar"}
+  - {id: EX, dia: 5, titulo: "Examen de dominio"}
+  - {id: RT3, dia: 8, titulo: "Repaso a 3 días"}
+  - {id: RT7, dia: 12, titulo: "Repaso a 7 días"}
+assets:
+  labs: [labs/control-lab.html]
+  audio: []
