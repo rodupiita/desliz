@@ -40,7 +40,8 @@ export interface AgregadoBloque {
 
 export function agregarBloques(v: Ventana, evs: EventoRow[]): AgregadoBloque[] {
   return v.bloques.map((b) => {
-    const filas = evs.filter((e) => vale(e) && e.accion === 'bloque_visto' && e.bloque === b.id && ((e.entradas ?? 0) > 0 || (e.visible_ms ?? 0) > 0))
+    // Una visita sin tiempo visible ni ausencia no dice nada (p. ej. la app se cerró en ese instante): no cuenta.
+    const filas = evs.filter((e) => vale(e) && e.accion === 'bloque_visto' && e.bloque === b.id && ((e.visible_ms ?? 0) > 0 || ((e.valor as { ausencia_ms?: number } | null)?.ausencia_ms ?? 0) > 0))
     const a: AgregadoBloque = { bloque: b.id, tipo: b.tipo, visitas: filas.length, entradas: 0, lectura_ms: 0, hojeo_ms: 0, ausencia_ms: 0, visitas_lectura: 0, visitas_hojeo: 0, primera: null, ultima: null, horas: [], leido: false }
     const horas = new Set<number>()
     for (const e of filas) {
@@ -105,7 +106,7 @@ export function derivarVentana(v: Ventana, todos: EventoRow[]): DerivadoVentana 
   return {
     ventana: v.id, estado, bloques: v.bloques.length, leidos, pct_leidos: Math.round(pct * 100) / 100, actividades: acts.length, respondidas: resp.length,
     llego_final: llego, lectura_ms: Math.round(sum('lectura_ms')), hojeo_ms: Math.round(sum('hojeo_ms')), ausencia_ms: Math.round(sum('ausencia_ms')),
-    visitas: new Set(evs.filter((e) => e.accion === 'bloque_visto').map((e) => `${e.sesion}|${(e.valor as { visita?: string } | null)?.visita ?? ''}`)).size,
+    visitas: new Set(evs.filter((e) => e.accion === 'bloque_visto' && (e.visible_ms ?? 0) > 0).map((e) => `${e.sesion}|${(e.valor as { visita?: string } | null)?.visita ?? ''}`)).size,
     agregados: ag,
   }
 }

@@ -90,9 +90,10 @@ export function Experimento({ abrirMenu, otroContenido, oculto }: { abrirMenu: (
   function irIndice(a: number) {
     const e = expRef.current!
     const desde = pant.tipo === 'ventana' ? orden[pant.idx].id : null
-    setIndice(null); setPos(null)
+    setPos(null)
     void registrar({ accion: 'navegar', ventana: null, experimento: e.id, fase: null, valor: { desde, a: orden[a].id, motivo: 'indice' } })
-    void mostrar(a, pant.tipo === 'ventana' && pant.idx !== a)
+    // El índice se cierra cuando la nueva ventana ya está puesta (si no, la anterior contaría unos ms «visible» detrás).
+    void mostrar(a, pant.tipo === 'ventana' && pant.idx !== a).then(() => setIndice(null))
   }
 
   if (pant.tipo === 'cargando') return <div className="fin" />

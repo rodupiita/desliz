@@ -53,7 +53,7 @@ function claseFila(e: EventoRow): 'lectura' | 'hojeo' | 'ausencia' {
   if (ms === 0 && (val?.ausencia_ms ?? 0) > 0) return 'ausencia'
   return ms >= HOJEO_FRAC * Math.max(val?.esperado_ms ?? 0, 1500) ? 'lectura' : 'hojeo'
 }
-const visitas = (evs: EventoRow[]) => evs.filter((e) => e.accion === 'bloque_visto' && !e.descartado && ((e.visible_ms ?? 0) > 0 || (e.entradas ?? 0) > 0))
+const visitas = (evs: EventoRow[]) => evs.filter((e) => e.accion === 'bloque_visto' && !e.descartado && ((e.visible_ms ?? 0) > 0 || ((e.valor as { ausencia_ms?: number } | null)?.ausencia_ms ?? 0) > 0))
 
 export interface MetricasDia {
   minutos_lectura: Metrica // valor = suma de minutos de lectura efectiva; n = visitas de lectura

@@ -109,7 +109,7 @@ export async function registrar(d: DatosEvento): Promise<number> {
   await tocar(false)
   const ahora = new Date()
   const ts = ahora.getTime()
-  const v = d.ventana ?? E.ventana?.v ?? null
+  const v = d.ventana !== undefined ? d.ventana : (E.ventana?.v ?? null) // null explícito = evento sin ventana
   const exp = d.experimento !== undefined ? d.experimento : (E.ventana?.exp ?? null)
   const s = E.sesion!
   const fila: EventoRow = {

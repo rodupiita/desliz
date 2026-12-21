@@ -150,7 +150,7 @@ export function VentanaView({ fila, exp, oculto, aviso: avisoFijo, posicion, ir,
     <div className="ventana" onTouchStart={inicio} onTouchEnd={fin}>
       <header className="v-cab">
         <button className="boton" aria-label="Ventana anterior" onClick={() => mover(-1, 'indice')}>←</button>
-        <button className="v-fase tenue" onClick={abrirIndice}>☰ {v.fase ?? ''} · {numero}</button>
+        <button className="v-fase tenue" onClick={() => { motivo.current = 'indice'; abrirIndice() }}>☰ {v.fase ?? ''} · {numero}</button>
         <button className="boton" aria-label="Ventana siguiente" onClick={() => mover(1, 'indice')}>→</button>
         <button className="engrane" aria-label="Menú" onClick={abrirMenu}>⋯</button>
       </header>

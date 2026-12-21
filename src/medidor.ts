@@ -47,6 +47,7 @@ export class Medidor {
     this.timer = window.setInterval(() => this.tick(), 250)
     document.addEventListener('visibilitychange', this.alVisibilidad)
     window.addEventListener('pagehide', this.alOcultarse)
+    window.addEventListener('pageshow', this.alMostrarse)
   }
 
   observar(el: Element, id: string): () => void {
@@ -99,7 +100,7 @@ export class Medidor {
     const dt = Math.min(ahora - this.ultimoTick, 1000)
     const desde = ahora - dt
     this.ultimoTick = ahora
-    if (this.oculto || document.visibilityState !== 'visible') return
+    if (this.oculto || this.fuera || document.visibilityState !== 'visible') return
     const limite = ultimaActividad() + INACTIVIDAD_MS
     const activo = Math.max(0, Math.min(ahora, limite) - desde)
     const inactivo = dt - activo
@@ -144,11 +145,13 @@ export class Medidor {
     this.visita = idVisita()
     this.visitas.forEach((v) => { v.fila = null; v.ms = 0; v.ausencia = 0; v.entradas = 0 })
   }
+  private fuera = false // la página se está cerrando (pagehide): no abrir visitas nuevas
   private alVisibilidad = () => {
     if (document.visibilityState !== 'visible') void this.cortar()
-    else this.ultimoTick = Date.now()
+    else { this.fuera = false; this.ultimoTick = Date.now() }
   }
-  private alOcultarse = () => { void this.cortar() }
+  private alOcultarse = () => { this.fuera = true; void this.cortar() }
+  private alMostrarse = () => { this.fuera = false; this.ultimoTick = Date.now() }
 
   /** Ajustes / Mi patrón / reporte encima de la ventana: no cuenta tiempo y corta la visita. */
   setOculto(o: boolean) {
@@ -165,6 +168,7 @@ export class Medidor {
     this.io?.disconnect(); this.io = null
     document.removeEventListener('visibilitychange', this.alVisibilidad)
     window.removeEventListener('pagehide', this.alOcultarse)
+    window.removeEventListener('pageshow', this.alMostrarse)
     await this.volcar()
   }
 }
