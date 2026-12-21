@@ -6,6 +6,7 @@ import { armarExperimento } from './expexport'
 import { importarLote, type ResultadoImport } from './lote'
 import { buscarLotes, importarArchivo, importarDeIndice, type EntradaIndice, type ReporteLote } from './lote4'
 import { restaurar, validarRespaldo, type Respaldo } from './restaurar'
+import { aplicarReparacion, calcularReparacion, type PlanReparacion } from './reparar'
 import * as motor from './motor'
 import { aplicarTema, guardarTema, TEMAS, temaActual, type Tema } from './tema'
 import type { ModoPreguntas } from './db'
@@ -104,6 +105,16 @@ export function Ajustes({ cerrar, alImportar }: { cerrar: () => void; alImportar
     e.target.value = ''
   }
 
+  // Reparación de datos del experimento: primero vista previa; «Aplicar» solo si todo coincide.
+  const [plan, setPlan] = useState<PlanReparacion | null | 'sin'>(null)
+  const [repMsg, setRepMsg] = useState('')
+  async function revisarRep() { setRepMsg(''); setPlan((await calcularReparacion()) ?? 'sin') }
+  async function aplicarRep() {
+    const r = await aplicarReparacion()
+    setRepMsg(r.ok ? 'Reparación aplicada. Nada se borró: lo corregido quedó marcado.' : (r.motivo ?? 'No se aplicó.'))
+    if (r.ok) { setPlan((await calcularReparacion()) ?? 'sin'); alImportar() }
+  }
+
   return (
     <div className="ajustes">
       <header>
@@ -132,6 +143,30 @@ export function Ajustes({ cerrar, alImportar }: { cerrar: () => void; alImportar
           {preguntas === 'clave' && 'Solo bloquean las clave: predicción, abiertas o marcadas como clave. Las demás van plegadas y son opcionales.'}
           {preguntas === 'nunca' && 'Ninguna pregunta bloquea; todas van plegadas y son opcionales.'}
         </p>
+      </section>
+
+      <section>
+        <h2>Reparar datos del experimento</h2>
+        <p className="tenue">Recalcula el estado de cada ventana con las reglas nuevas y corrige lo que la versión anterior registró mal. Primero verás una vista previa; nada se borra.</p>
+        <div className="fila"><button className="boton" onClick={revisarRep}>Ver vista previa</button></div>
+        {plan === 'sin' && <p className="tenue">No hay experimento cargado.</p>}
+        {plan && plan !== 'sin' && (
+          <div className="resultado">
+            <p><strong>Estados (antes → con las reglas nuevas)</strong></p>
+            {plan.estados.map((x) => <p key={x.ventana} className="tenue">{x.ventana} · {x.antes} → <strong>{x.despues}</strong> ({Math.round(x.d.pct_leidos * 100)} % leído, {x.d.respondidas}/{x.d.actividades} actividades)</p>)}
+            <p><strong>Cambios</strong></p>
+            <p className="tenue">Desprogramar FSRS: {plan.itemsDesprogramar.length} ítems{plan.itemsDesprogramar.length ? ` (${plan.itemsDesprogramar.map((i) => i.data.id).join(', ')})` : ''}</p>
+            <p className="tenue">Repasos descartados: {plan.recallsDescartar.length}</p>
+            <p className="tenue">«No lo sé» → confianza vacía: {plan.confianzaNoSe.length}</p>
+            <p className="tenue">Eventos sin experimento → {plan.exp.id} y su día: {plan.sinExperimento.length}</p>
+            <p className="tenue">Calendario: {plan.exp.reanudacion ? 'reanudación ya pedida' : 'el día que reanudes cuenta como continuación del día 1 (todo el calendario se recorre)'}</p>
+            <p><strong>Comprobaciones</strong></p>
+            {plan.comprobaciones.map((c, i) => <p key={i}>{c.ok ? '✓' : '✗'} {c.texto} <span className="tenue">— {c.detalle}</span></p>)}
+            {!plan.todoBien && <p className="error">No coincide con lo esperado: no se aplica nada. Avísale a Claude.</p>}
+            <div className="fila"><button className="primario" disabled={!plan.todoBien || !plan.hayCambios} onClick={aplicarRep}>{plan.hayCambios ? 'Aplicar' : 'Ya está aplicada'}</button></div>
+          </div>
+        )}
+        {repMsg && <p>{repMsg}</p>}
       </section>
 
       <section>

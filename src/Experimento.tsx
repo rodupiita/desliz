@@ -148,7 +148,7 @@ export function Experimento({ abrirMenu, otroContenido, oculto }: { abrirMenu: (
       if (otro) { setPant({ tipo: 'repaso', r: otro, luego }); return }
       if (luego != null) void mostrar(luego, false); else setPant({ tipo: 'listo', idx: null })
     }
-    return <Repaso key={r.item.id} item={r.item} ventana={r.ventana} exp={exp.id} alTerminar={() => void seguir()} />
+    return <Repaso key={r.item.id} item={r.item} ventana={r.ventana} exp={exp.id} alTerminar={() => void seguir()} abrirMenu={abrirMenu} />
   }
   // «Listo por hoy»: lo de hoy se acabó (o Rod llegó al final). Puede abrir ya lo siguiente o ir al índice.
   const sig = pant.idx != null && pant.idx >= 0 ? orden[pant.idx] : null

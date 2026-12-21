@@ -155,8 +155,13 @@ export async function repasosHoy(): Promise<number> {
 export async function repasoPendiente(ahora = new Date()): Promise<{ item: ItemRow; ventana: VentanaRow | undefined } | null> {
   if ((await repasosHoy()) >= MAX_REPASOS_DIA) return null
   const vencidos = await db.items.where('proxima').belowOrEqual(ahora.getTime()).sortBy('proxima')
-  if (!vencidos.length) return null
-  return { item: vencidos[0], ventana: await db.ventanas.get(vencidos[0].ventana) }
+  for (const it of vencidos) {
+    const ventana = await db.ventanas.get(it.ventana)
+    // Salvaguarda: un ítem de una ventana que (con las reglas nuevas) no está «estudiada» no se repasa.
+    if (ventana && !estudiadaOMas((await derivar(ventana.data)).estado)) continue
+    return { item: it, ventana }
+  }
+  return null
 }
 
 /** Aplica la calificación al ítem: actualiza FSRS e historial y cuenta el repaso del día. */
