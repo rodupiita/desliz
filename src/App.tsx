@@ -17,6 +17,7 @@ export default function App() {
   // Si hay un experimento importado, el inicio es el experimento; «otro contenido» son las cartas de siempre.
   const [modo, setModo] = useState<'exp' | 'cartas' | null>(null)
   const [hayExp, setHayExp] = useState(false)
+  const [expClave, setExpClave] = useState(0) // cambia tras importar o reparar: el experimento se vuelve a montar
   const modoRef = useRef<'exp' | 'cartas' | null>(null)
   modoRef.current = modo
 
@@ -59,7 +60,8 @@ export default function App() {
   if (!vista || !modo) return <div className="fin" />
   return (
     <>
-      {modo === 'exp' && (pantalla === 'feed' || pantalla === 'menu') && <Experimento abrirMenu={() => ir('menu')} otroContenido={() => cambiarModo('cartas')} />}
+      {/* El experimento queda montado debajo de menú, Mi patrón, Ajustes y reporte: abrirlos no reinicia nada (solo pausa la medición). */}
+      {modo === 'exp' && <Experimento key={expClave} oculto={pantalla !== 'feed'} abrirMenu={() => ir('menu')} otroContenido={() => cambiarModo('cartas')} />}
       {modo === 'cartas' && <Feed vista={vista} setVista={setVista} abrirAjustes={() => ir('ajustes')} abrirMenu={() => ir('menu')} />}
       {pantalla === 'menu' && (
         <div className="menu" onClick={() => ir('feed')}>
@@ -77,6 +79,7 @@ export default function App() {
       {pantalla === 'reporte' && <Reporte cerrar={() => ir('feed')} />}
       {pantalla === 'ajustes' && <Ajustes cerrar={() => ir('feed')} alImportar={async () => {
         setVista(await motor.recargar())
+        setExpClave((k) => k + 1)
         const hay = (await db.experimentos.count()) > 0
         if (hay && !hayExp) { setHayExp(true); await motor.cambioVisibilidad(false); setModo('exp') } else setHayExp(hay)
       }} />}

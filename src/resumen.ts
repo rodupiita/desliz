@@ -1,13 +1,16 @@
 // Métricas del experimento: diario, reporte «Hoy» y RESUMEN v2 para Claude (v4 §5).
 import { db, getMeta, setMeta, type EventoRow, type ExperimentoRow } from './db'
+import { HOJEO_FRAC, mediana, sinAtipicos, type Metrica } from './estado'
 import { retencion } from './expmotor'
 import { hoyLocal } from './registro'
 
 const fechaDe = (ts: number) => hoyLocal(new Date(ts))
 const FRANJAS = ['6-12', '12-18', '18-24', '0-6'] as const
 
-/** true / false si el evento es una respuesta con acierto o fallo; null si no aplica. */
+/** true / false si el evento es una respuesta con acierto o fallo; null si no aplica.
+ *  Solo cuenta la PRIMERA respuesta: las repetidas y las descartadas (reparación) dan null. */
 export function esAcierto(e: EventoRow): boolean | null {
+  if (e.repetida || e.descartado) return null
   const v = e.valor as { correcta?: boolean; ok?: boolean } | string | null
   if (!v || typeof v !== 'object') return null
   if (e.accion === 'prediccion' || e.accion === 'item' || (e.accion === 'ingles' && typeof v.correcta === 'boolean')) return typeof v.correcta === 'boolean' ? v.correcta : null
@@ -35,10 +38,58 @@ export interface Hoy {
   atasco: { ventana: string; bloque: string; x: number } | null
   verAciertos: boolean
   aciertos: { a: number; n: number } | null
+  metricas: MetricasDia
 }
 
 function minutos(evs: EventoRow[]): number {
-  return evs.filter((e) => e.accion === 'bloque_visto').reduce((s, e) => s + (e.visible_ms ?? 0), 0) / 60000
+  return evs.filter((e) => e.accion === 'bloque_visto' && !e.descartado).reduce((s, e) => s + (e.visible_ms ?? 0), 0) / 60000
+}
+
+// ---------- agregados diarios (rediseño B.6–B.7): medianas y rangos, cada métrica con su n ----------
+/** Clase de una visita usando el esperado guardado en la fila (no hace falta la ventana). */
+function claseFila(e: EventoRow): 'lectura' | 'hojeo' | 'ausencia' {
+  const val = e.valor as { esperado_ms?: number; ausencia_ms?: number } | null
+  const ms = e.visible_ms ?? 0
+  if (ms === 0 && (val?.ausencia_ms ?? 0) > 0) return 'ausencia'
+  return ms >= HOJEO_FRAC * Math.max(val?.esperado_ms ?? 0, 1500) ? 'lectura' : 'hojeo'
+}
+const visitas = (evs: EventoRow[]) => evs.filter((e) => e.accion === 'bloque_visto' && !e.descartado && ((e.visible_ms ?? 0) > 0 || (e.entradas ?? 0) > 0))
+
+export interface MetricasDia {
+  minutos_lectura: Metrica // valor = suma de minutos de lectura efectiva; n = visitas de lectura
+  ppm: Metrica // mediana de palabras/min en bloques de texto leídos, sin atípicos (IQR); p25–p75
+  ppm_atipicos: number
+  aciertos_franja: Record<string, { a: number; n: number }>
+  caida: { minuto: number | null; base: { pct: number; n: number } | null; tramos: { desde: number; pct: number | null; n: number }[] }
+  tasa_hojeo: Metrica // valor = hojeos / (lecturas + hojeos)
+}
+
+export function metricasDe(evs: EventoRow[]): MetricasDia {
+  const vs = visitas(evs)
+  const lect = vs.filter((e) => claseFila(e) === 'lectura')
+  const hoj = vs.filter((e) => claseFila(e) === 'hojeo')
+  const crudos = lect.filter((e) => e.tipo_bloque === 'texto' && (e.palabras ?? 0) > 0 && (e.visible_ms ?? 0) > 0).map((e) => (e.palabras! / (e.visible_ms! / 60000)))
+  const limpios = sinAtipicos(crudos)
+  const resp = evs.filter((e) => esAcierto(e) !== null && e.valor !== 'ignorada')
+  const af: Record<string, { a: number; n: number }> = {}
+  for (const fr of FRANJAS) { const q = resp.filter((e) => e.franja === fr); af[fr] = { a: q.filter((e) => esAcierto(e)).length, n: q.length } }
+  // Caída: % de aciertos por tramo de minutos dentro de la sesión; la caída es el primer tramo ≥ 20 puntos bajo el tramo base (n ≥ 3).
+  const cortes = [0, 10, 20, 30]
+  const tramos = cortes.map((desde, i) => {
+    const q = resp.filter((e) => (e.min_en_sesion ?? 0) >= desde && (i === cortes.length - 1 || (e.min_en_sesion ?? 0) < cortes[i + 1]))
+    return { desde, n: q.length, pct: q.length ? Math.round((100 * q.filter((e) => esAcierto(e)).length) / q.length) : null }
+  })
+  const bi = tramos.findIndex((t) => t.n >= 3)
+  const base = bi >= 0 ? { pct: tramos[bi].pct!, n: tramos[bi].n } : null
+  const cae = base ? tramos.slice(bi + 1).find((t) => t.n >= 3 && t.pct! <= base.pct - 20) : undefined
+  const r1 = (x: number) => Math.round(x * 10) / 10
+  return {
+    minutos_lectura: { valor: r1(lect.reduce((s, e) => s + (e.visible_ms ?? 0), 0) / 60000), n: lect.length },
+    ppm: mediana(limpios), ppm_atipicos: crudos.length - limpios.length,
+    aciertos_franja: af,
+    caida: { minuto: cae?.desde ?? null, base, tramos },
+    tasa_hojeo: { valor: lect.length + hoj.length ? Math.round((100 * hoj.length) / (lect.length + hoj.length)) / 100 : null, n: lect.length + hoj.length },
+  }
 }
 
 export async function calcularHoy(fecha = hoyLocal()): Promise<Hoy> {
@@ -59,6 +110,7 @@ export async function calcularHoy(fecha = hoyLocal()): Promise<Hoy> {
     if (x >= 2 && x <= 10 && (!atasco || x > atasco.x)) atasco = { ventana: e.ventana, bloque: e.bloque, x: Math.round(x * 10) / 10 }
   }
   const preg = hoy.filter((e) => ['prediccion', 'item', 'recall', 'ingles'].includes(e.accion) && e.valor !== 'ignorada' && esAcierto(e) !== null)
+  const met = metricasDe(hoy)
   const [exp] = await db.experimentos.toArray()
   const verAciertos = !exp || experimentoTerminado(exp, await db.avance.toArray())
   const daily = await db.daily.get(fecha)
@@ -71,13 +123,14 @@ export async function calcularHoy(fecha = hoyLocal()): Promise<Hoy> {
     temaMasTiempo: top ? { titulo: ventanas.get(top[0])?.data.titulo ?? top[0], min: Math.round((top[1] / 60000) * 10) / 10 } : null,
     atasco, verAciertos,
     aciertos: verAciertos ? { a: preg.filter((e) => esAcierto(e)).length, n: preg.length } : null,
+    metricas: met,
   }
 }
 
 /** Snapshot del día en `diario` (así el historial sobrevive aunque se borren ventanas viejas). */
 export async function actualizarDiario(fecha = hoyLocal()) {
   const h = await calcularHoy(fecha)
-  await db.diario.put({ fecha, reels_min: h.reels, desliz_min: h.min, resumen: { sesiones: h.sesiones, ventanas: h.ventanas, bloques: h.bloques, preguntas: h.preguntas } })
+  await db.diario.put({ fecha, reels_min: h.reels, desliz_min: h.min, resumen: { sesiones: h.sesiones, ventanas: h.ventanas, bloques: h.bloques, preguntas: h.preguntas, metricas: h.metricas } })
 }
 
 // ---------- RESUMEN v2 ----------
@@ -100,15 +153,10 @@ export async function armarResumenV2(): Promise<{ texto: string; desde: string; 
   const reels = reelsFilas.length ? String(reelsFilas.reduce((s, d) => s + d.reels_min!, 0)) : '-'
   L.push(`DESLIZ·RESUMEN v2 | ${desde}→${hasta} | ses ${ses} | min ${min} | reels ${reels}`)
 
-  // velocidad de lectura: solo bloques de texto realmente leídos
-  let pal = 0, seg = 0
-  for (const e of evs) {
-    if (e.accion !== 'bloque_visto' || e.tipo_bloque !== 'texto') continue
-    const val = e.valor as { salto?: boolean; atipico?: boolean } | null
-    if (val?.salto || val?.atipico || !e.visible_ms || !e.palabras) continue
-    pal += e.palabras; seg += e.visible_ms / 1000
-  }
-  L.push(`VELOCIDAD_LECTURA ${seg > 0 ? (pal / seg).toFixed(1) : '-'} pal/s`)
+  // velocidad de lectura: mediana de palabras/min en visitas de lectura a bloques de texto, sin atípicos (IQR)
+  const met = metricasDe(evs)
+  L.push(`VELOCIDAD_LECTURA ${met.ppm.valor ?? '-'} ppm [p25 ${met.ppm.p25 ?? '-'}–p75 ${met.ppm.p75 ?? '-'}] n ${met.ppm.n} (atípicos fuera ${met.ppm_atipicos})`)
+  L.push(`LECTURA_EFECTIVA ${met.minutos_lectura.valor} min n ${met.minutos_lectura.n} | HOJEO ${met.tasa_hojeo.valor ?? '-'} n ${met.tasa_hojeo.n} | CAIDA_MIN ${met.caida.minuto ?? '-'}`)
 
   // cursos
   L.push('CURSOS id:orden_actual/total dom% fallados')
@@ -161,7 +209,7 @@ export async function armarResumenV2(): Promise<{ texto: string; desde: string; 
   L.push(FRANJAS.map((fr) => {
     const vv = evs.filter((e) => e.accion === 'ventana_vista' && e.franja === fr)
     const q = evs.filter((e) => e.franja === fr && esAcierto(e) !== null && e.valor !== 'ignorada')
-    return `${pct(vv.filter((e) => (e.valor as { completa?: boolean })?.completa).length, vv.length, 2)}/${pct(q.filter((e) => esAcierto(e)).length, q.length)}`
+    return `${pct(vv.filter((e) => ['estudiada', 'terminada'].includes(String((e.valor as { estado?: string })?.estado))).length, vv.length, 2)}/${pct(q.filter((e) => esAcierto(e)).length, q.length)}`
   }).join(', '))
 
   const aburre = [...new Set(evs.filter((e) => e.accion === 'aburre' && e.ventana).map((e) => e.ventana!))]

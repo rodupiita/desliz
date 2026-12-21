@@ -200,3 +200,13 @@ textarea { width: 100%; font: inherit; font-size: 16px; color: inherit; backgrou
 .lab-barra { display: flex; justify-content: space-between; align-items: center; padding: calc(var(--st) + 8px) var(--esp-3) 8px; }
 .lab-capa iframe { flex: 1; width: 100%; border: 0; background: #fff; padding-bottom: var(--sb); }
 .listo .engrane { position: fixed; top: calc(var(--st) + 10px); right: var(--esp-3); }
+/* navegación libre (rediseño EXP-01) */
+.enlace { background: none; border: 0; padding: 0; color: var(--acento); text-decoration: underline; font: inherit; }
+.chico { font-size: 13px; margin-top: 8px; }
+.v-cab .v-fase { background: none; border: 0; font: inherit; color: inherit; padding: 6px 4px; }
+.adelantada { margin: 0 0 12px; padding: 8px 12px; border-radius: var(--radio-m); background: var(--panel); border: 1px dashed var(--acento); font-size: 14px; }
+.indice { z-index: 11; }
+.indice-fila { display: flex; width: 100%; justify-content: space-between; align-items: center; gap: 10px; text-align: left; padding: 12px; margin: 6px 0; background: var(--panel); border: 1px solid var(--borde); border-radius: var(--radio-m); color: var(--texto); font: inherit; }
+.indice-fila.aqui { border-color: var(--acento); }
+.chip { flex: none; font-size: 12px; padding: 3px 8px; border-radius: var(--radio-pildora); background: var(--control); }
+.chip.e-terminada { background: var(--ok); color: var(--fondo); } .chip.e-estudiada { border: 1px solid var(--ok); } .chip.e-hojeada { border: 1px dashed var(--borde); }

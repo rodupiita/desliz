@@ -90,6 +90,7 @@ export interface RepasoLog {
   confianza: Confianza | null
   ms: number
   clase_error: string | null
+  descartado?: boolean // repaso que no cuenta (p. ej. de una ventana que no se había estudiado)
 }
 
 export interface ItemRow {
@@ -101,8 +102,10 @@ export interface ItemRow {
   proxima: number | null // ts del próximo repaso (null = aún sin programar)
   fsrs: Record<string, unknown> | null // estado de ts-fsrs (fechas como ISO)
   historial: RepasoLog[]
-  programado_ts: number | null // cuándo se programó (al cerrar la ventana, si se vio ≥ 50 %)
+  programado_ts: number | null // cuándo se programó (cuando su ventana queda «estudiada»)
   data: Recall
+  // Reparación: la programación anterior se guarda aquí en vez de borrarse.
+  fsrs_descartado?: { fsrs: Record<string, unknown> | null; proxima: number | null; programado_ts: number | null; motivo: string; ts: number } | null
 }
 
 export interface EventoRow {
@@ -128,6 +131,10 @@ export interface EventoRow {
   idx_en_sesion: number // número de ventana dentro de la sesión (1, 2, 3…)
   franja: Franja
   energia: Energia // '?' = sin check-in
+  repetida?: boolean // respuesta a un bloque que ya se había contestado: no cuenta como primera respuesta
+  descartado?: boolean // no cuenta para métricas ni FSRS (se conserva para auditoría)
+  motivo_descarte?: string | null
+  corregido?: { campo: string; antes: unknown; motivo: string; ts: number }[] // historial de correcciones
 }
 
 export interface SesionV4Row { id: string; inicio: number; fin: number; energia: Energia; minutos: number }
@@ -147,10 +154,14 @@ export interface ExperimentoRow {
   pendientes: PendienteDef[]
   lotes: string[]
   adelantadas: Record<string, number> // fase → ts en que se abrió con «Abrir ya»
+  // Reparación/desviación: el día en que Rod reanude cuenta como continuación del día 1.
+  reanudacion?: { pendiente: boolean; motivo: string; pedida_ts: number } | null
+  desviaciones?: { ts: number; motivo: string; dia1_antes: string | null; dia1_despues: string; adelantadas_antes: Record<string, number> }[]
 }
 export interface AvanceRow {
   ventana: string
   estado: 'en_curso' | 'terminada' | 'saltada'
+  derivado?: 'no_vista' | 'hojeada' | 'estudiada' | 'terminada' // copia en caché de estado.ts (la verdad son los eventos)
   visitas: number
   primera_vez: number
   ultima_vez: number

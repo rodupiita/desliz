@@ -102,6 +102,7 @@ export interface DatosEvento {
   ventana?: Ventana | null // por defecto, la ventana activa
   experimento?: string | null // por defecto, el de la ventana activa
   fase?: string | null
+  repetida?: boolean // respuesta a algo que ya se había contestado: se guarda, pero cuenta la primera
 }
 
 export async function registrar(d: DatosEvento): Promise<number> {
@@ -120,6 +121,7 @@ export async function registrar(d: DatosEvento): Promise<number> {
     min_en_sesion: Math.round(((ts - s.inicio) / 60000) * 10) / 10,
     idx_en_sesion: v ? E.ventanasEnSesion.indexOf(v.id) + 1 : 0,
     franja: franjaDe(ahora), energia: s.energia,
+    ...(d.repetida ? { repetida: true } : {}),
   }
   return (await db.eventos.add(fila)) as number
 }

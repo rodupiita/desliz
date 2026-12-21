@@ -32,7 +32,11 @@ export function Repaso({ item, ventana, exp, alTerminar }: { item: ItemRow; vent
       valor: { item: item.data.id, concepto: item.concepto, nivel: item.nivel, ok, calif, elegida, orden_mostrado: abierta ? null : orden, n_repaso: nuevo.historial.length, horas_desde_programado: item.programado_ts ? Math.round((Date.now() - item.programado_ts) / 360000) / 10 : null },
     })
   }
-  function elegir(i: number) { if (el != null) return; ms.current = Date.now() - t0.current; setEl(i) }
+  function elegir(i: number) {
+    if (el != null) return
+    ms.current = Date.now() - t0.current; setEl(i)
+    if (esNoSe(item, i)) { setConf('omitida'); void terminar('mal', null, i) } // «No lo sé» no pide confianza
+  }
   async function marcar(c: Confianza | 'omitida') { setConf(c); await terminar(el === d.correcta ? 'bien' : 'mal', c === 'omitida' ? null : c, el) }
   const reveladaOpc = el != null && conf != null
 

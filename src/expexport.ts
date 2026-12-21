@@ -1,5 +1,6 @@
 // Exportar el experimento (v4.1 §7): un JSON "desliz-exp/1" con todo lo medido, para analizarlo en el chat.
 import { db, setMeta } from './db'
+import { derivarVentana, metricasPorDia } from './estado-export'
 import { entregarRespaldo } from './exportar'
 
 function isoLocal(d = new Date()): string {
@@ -16,7 +17,7 @@ export async function armarExperimento(): Promise<{ file: File; json: Record<str
   const ids = new Set(vs.map((v) => v.id))
   const items = (await db.items.toArray()).filter((i) => ids.has(i.ventana))
   const json = {
-    formato: 'desliz-exp/1',
+    formato: 'desliz-exp/1', // + campos `derivado`, eventos con repetida/descartado/corregido (rediseño de medición)
     experimento: idExp,
     exportado: isoLocal(),
     dispositivo: { ua: navigator.userAgent, standalone: matchMedia('(display-mode: standalone)').matches || (navigator as unknown as { standalone?: boolean }).standalone === true },
@@ -33,7 +34,16 @@ export async function armarExperimento(): Promise<{ file: File; json: Record<str
     // extras (no estorban al formato): notas, avance por ventana y calendario del experimento
     notas: await db.notas.toArray(),
     avance: await db.avance.toArray(),
-    calendario: exp ? { dia1: exp.dia1, fases: exp.fases, pendientes: exp.pendientes, adelantadas: exp.adelantadas } : null,
+    calendario: exp ? { dia1: exp.dia1, fases: exp.fases, pendientes: exp.pendientes, adelantadas: exp.adelantadas, desviaciones: exp.desviaciones ?? [], reanudacion: exp.reanudacion ?? null } : null,
+    // derivado: estado por ventana y agregados por bloque, recalculados desde los eventos en el momento del export
+    derivado: await (async () => {
+      const evs = await db.eventos.toArray()
+      return {
+        reglas: { hojeo: '< 25 % del tiempo esperado del bloque', ausencia: 'inactividad > 90 s o app en segundo plano', estudiada: '≥ 70 % de bloques con lectura o todas sus actividades respondidas', terminada: 'estudiada + llegó al último bloque o tocó Siguiente' },
+        ventanas: vs.map((v) => { const d = derivarVentana(v.data, evs); return { ...d, agregados: d.agregados } }),
+        metricas_dia: metricasPorDia(evs),
+      }
+    })(),
   }
   const d = new Date()
   const nombre = `desliz-exp-${idExp ?? 'sin-experimento'}-${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}-${String(d.getHours()).padStart(2, '0')}${String(d.getMinutes()).padStart(2, '0')}.json`
